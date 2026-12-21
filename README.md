@@ -57,7 +57,7 @@ Lists the Xcode versions from xcodereleases.com: by default the versions release
 
 - `-a`, `--all` lists every version ever released
 - `--only-releases` lists only versions marked as final releases; `--only-gm` only versions marked GM, which xcodereleases.com no longer uses for new releases, so it finds only older versions
-- `--no-update-list` uses the cached list (`~/Library/Caches/xcinfo/xcinfo.json`) instead of loading it again from xcodereleases.com (`--update-list`, the default); every command that looks up versions accepts it
+- `--no-update-list` uses the cached list (`~/Library/Caches/xcinfo/xcinfo-v1.json`) instead of loading it again from xcodereleases.com (`--update-list`, the default); every command that looks up versions accepts it
 
 ### info
 

@@ -118,7 +118,7 @@ struct CoreListTests {
         )
 
         _ = try await core.list(shouldUpdate: true, showAllVersions: true, filter: nil)
-        let cacheFile = caches.url.appendingPathComponent("xcinfo.json")
+        let cacheFile = caches.url.appendingPathComponent("xcinfo-v1.json")
         let cached = try JSONDecoder().decode([Xcode].self, from: Data(contentsOf: cacheFile))
         #expect(cached.map(\.version.build) == ["16A1", "15A1"])
 
@@ -145,10 +145,35 @@ struct CoreListTests {
     }
 
     @Test
+    func `the cache of earlier versions is ignored and removed on the next update`() async throws {
+        let caches = try TemporaryDirectory()
+        let applications = try TemporaryDirectory()
+        let legacy = try caches.file("xcinfo.json", contents: Data("[]".utf8))
+        let offlineCore = Core.test(logs: LogRecorder(), cachesDirectory: caches.url, applicationsDirectory: applications.url)
+
+        await #expect(throws: CocoaError.self) {
+            try await offlineCore.list(shouldUpdate: false, showAllVersions: false, filter: nil)
+        }
+
+        let xcodes = [Xcode.fixture("16.0", build: "16A1")]
+        let core = Core.test(
+            logs: LogRecorder(),
+            cachesDirectory: caches.url,
+            listXcodes: { xcodes },
+            shell: FakeShell(),
+            applicationsDirectory: applications.url
+        )
+        _ = try await core.list(shouldUpdate: true, showAllVersions: true, filter: nil)
+
+        #expect(!FileManager.default.fileExists(atPath: legacy.path))
+        #expect(FileManager.default.fileExists(atPath: caches.url.appendingPathComponent("xcinfo-v1.json").path))
+    }
+
+    @Test
     func `listing without updating fails with a corrupt cache`() async throws {
         let caches = try TemporaryDirectory()
         let applications = try TemporaryDirectory()
-        _ = try caches.file("xcinfo.json", contents: Data("garbage".utf8))
+        _ = try caches.file("xcinfo-v1.json", contents: Data("garbage".utf8))
         let core = Core.test(logs: LogRecorder(), cachesDirectory: caches.url, applicationsDirectory: applications.url)
 
         await #expect(throws: DecodingError.self) {

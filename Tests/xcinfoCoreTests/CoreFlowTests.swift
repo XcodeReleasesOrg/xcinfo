@@ -49,7 +49,7 @@ struct CoreInfoTests {
     func `info without updating the list uses the cache`() async throws {
         let caches = try TemporaryDirectory()
         let applications = try TemporaryDirectory()
-        try JSONEncoder().encode([xcode]).write(to: caches.url.appendingPathComponent("xcinfo.json"))
+        try JSONEncoder().encode([xcode]).write(to: caches.url.appendingPathComponent("xcinfo-v1.json"))
         let logs = LogRecorder()
         let core = Core.test(logs: logs, cachesDirectory: caches.url, applicationsDirectory: applications.url)
 

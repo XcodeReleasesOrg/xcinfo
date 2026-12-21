@@ -1040,6 +1040,10 @@ extension Core {
     private func cache(_ xcodes: [Xcode]) async throws {
         let data = try JSONEncoder().encode(xcodes)
         try data.write(to: cacheFile, options: .atomic)
+        let legacyCacheFile = fileSystem.cachesDirectory().appendingPathComponent(.legacyXcodesCacheFile)
+        if FileManager.default.fileExists(atPath: legacyCacheFile.path) {
+            try? FileManager.default.removeItem(at: legacyCacheFile)
+        }
     }
 
     private func cachedXcodes() async throws -> [Xcode] {
@@ -1049,7 +1053,8 @@ extension Core {
 }
 
 private extension String {
-    static let xcodesCacheFile = "xcinfo.json"
+    static let xcodesCacheFile = "xcinfo-v1.json"
+    static let legacyXcodesCacheFile = "xcinfo.json"
 }
 
 extension Xcode {
