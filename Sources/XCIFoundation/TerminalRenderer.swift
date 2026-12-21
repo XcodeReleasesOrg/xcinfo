@@ -44,15 +44,24 @@ public struct TerminalRenderer: Sendable {
     public let options: OutputOptions
     private let standardOutput: @Sendable (String) -> Void
     private let standardError: @Sendable (String) -> Void
+    private let columns: @Sendable () -> Int?
 
     public init(
         options: OutputOptions,
         standardOutput: @escaping @Sendable (String) -> Void = TerminalRenderer.writeToStandardOutput,
-        standardError: @escaping @Sendable (String) -> Void = TerminalRenderer.writeToStandardError
+        standardError: @escaping @Sendable (String) -> Void = TerminalRenderer.writeToStandardError,
+        columns: @escaping @Sendable () -> Int? = TerminalRenderer.standardOutputColumns
     ) {
         self.options = options
         self.standardOutput = standardOutput
         self.standardError = standardError
+        self.columns = columns
+    }
+
+    public static let standardOutputColumns: @Sendable () -> Int? = {
+        var size = winsize()
+        guard ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0, size.ws_col > 0 else { return nil }
+        return Int(size.ws_col)
     }
 
     public static let writeToStandardOutput: @Sendable (String) -> Void = { text in
@@ -112,11 +121,24 @@ public struct TerminalRenderer: Sendable {
         }
     }
 
+    private func fitted(_ detail: String, after used: Int) -> String? {
+        guard let columns = columns() else { return detail }
+        let available = columns - 1 - used
+        guard detail.count > available else { return detail }
+        guard available > 1 else { return nil }
+        return String(detail.prefix(available - 1)) + "…"
+    }
+
     private func renderProgress(_ progress: OutputProgress) {
         if options.isTerminal {
-            let display = ProgressDisplay(ratio: progress.fraction, width: 20)
+            let barWidth = columns().map { max(3, min(20, $0 - 1 - progress.title.count - 2 - 9)) } ?? 20
+            let display = ProgressDisplay(ratio: progress.fraction, width: barWidth)
             let bar = options.usesColors ? display.representation : display.representation.unstyled
-            let line = ([progress.title + ":", bar] + [progress.detail].compactMap { $0 }).joined(separator: " ")
+            let head = progress.title + ": " + bar
+            let detail = progress.isFinished ? progress.detail : progress.detail.flatMap { detail in
+                fitted(detail, after: progress.title.count + 2 + display.representation.unstyled.count + 1)
+            }
+            let line = ([head] + [detail].compactMap { $0 }).joined(separator: " ")
             standardOutput(lineStart + line + (progress.isFinished ? "\n" : ""))
         } else if progress.isMilestone || progress.isFinished {
             let percent = Int((min(1, max(0, progress.fraction)) * 100).rounded(.down))

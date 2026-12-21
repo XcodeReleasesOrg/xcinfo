@@ -7,11 +7,12 @@ final class CapturedOutput: Sendable {
     private let standardOutput = OSAllocatedUnfairLock<String>(initialState: "")
     private let standardError = OSAllocatedUnfairLock<String>(initialState: "")
 
-    func renderer(_ options: OutputOptions) -> TerminalRenderer {
+    func renderer(_ options: OutputOptions, columns: Int? = nil) -> TerminalRenderer {
         TerminalRenderer(
             options: options,
             standardOutput: { [standardOutput] text in standardOutput.withLock { $0 += text } },
-            standardError: { [standardError] text in standardError.withLock { $0 += text } }
+            standardError: { [standardError] text in standardError.withLock { $0 += text } },
+            columns: { columns }
         )
     }
 
@@ -119,6 +120,30 @@ struct TerminalRendererTests {
         #expect(captured.output == "\r\u{1B}[KDownloading: [██████████          ] 50.0% 1 GB remaining"
             + "\r\u{1B}[KDownloading: [████████████████████] 100.0% 0 bytes remaining"
             + "\r\u{1B}[KDownloading: [████████████████████] 100.0% done\n")
+    }
+
+    @Test(arguments: [40, 60, 80, 88, 120])
+    func `a running progress line never fills the terminal width`(columns: Int) throws {
+        let captured = CapturedOutput()
+        let renderer = captured.renderer(terminal, columns: columns)
+        let detail = "1.97 GB of 2.05 GB remaining, 71.4 MB/s, about 27 sec left"
+
+        renderer.render(.progress(OutputProgress(title: "Downloading", fraction: 0.037, detail: detail)))
+
+        let line = try #require(captured.output.components(separatedBy: "\r\u{1B}[K").last)
+        #expect(line.count < columns)
+        #expect(line.hasPrefix("Downloading: ["))
+        #expect(columns < 100 ? line.hasSuffix("…") || !line.contains("remaining") : line.hasSuffix(detail))
+    }
+
+    @Test
+    func `a finished progress line keeps its whole detail`() {
+        let captured = CapturedOutput()
+        let renderer = captured.renderer(terminal, columns: 40)
+
+        renderer.render(.progress(OutputProgress(title: "Downloading", fraction: 1, detail: "done in 23 sec", isFinished: true)))
+
+        #expect(captured.output == "\r\u{1B}[KDownloading: [█████████████████] 100.0% done in 23 sec\n")
     }
 
     @Test
