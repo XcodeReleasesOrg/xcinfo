@@ -185,7 +185,7 @@ public struct TUIRenderer: Sendable {
     }
 
     func box(_ dialog: TUIDialog, width: Int) -> [String] {
-        box([dialog.prompt, ""] + dialog.lines(fieldWidth: max(10, min(56, width - 10))), width: width)
+        box(dialog.prompt.components(separatedBy: "\n") + [""] + dialog.lines(fieldWidth: max(10, min(56, width - 10))), width: width)
     }
 
     func box(_ content: [String], width: Int) -> [String] {

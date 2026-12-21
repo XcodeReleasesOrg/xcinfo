@@ -1212,3 +1212,134 @@ struct CoreErrorTests {
         #expect(XCAPIError.unauthorized.description == "The Apple Developer Portal did not authorize the download")
     }
 }
+
+struct UninstallRuntimeTests {
+    private static let runtimeList = """
+    {
+      "A" : { "identifier" : "A", "version" : "27.2", "build" : "24B8117", "platformIdentifier" : "com.apple.platform.iphonesimulator", "sizeBytes" : 8315434484, "deletable" : true },
+      "B" : { "identifier" : "B", "version" : "27.2", "build" : "24R100", "platformIdentifier" : "com.apple.platform.watchsimulator", "sizeBytes" : 4000000000, "deletable" : true },
+      "C" : { "identifier" : "C", "version" : "27.3", "build" : "24C64", "platformIdentifier" : "com.apple.platform.iphonesimulator", "sizeBytes" : 8931977716, "deletable" : true },
+      "D" : { "identifier" : "D", "version" : "27.2", "build" : "24K1", "platformIdentifier" : "com.apple.platform.appletvsimulator", "deletable" : false }
+    }
+    """
+
+    private let xcodes = [
+        Xcode.fixture(
+            "27.3",
+            build: "27C47",
+            sdks: [.iOS(Version(number: "27.3")), SDK(platform: .watchOS, version: Version(number: "27.3"))]
+        ),
+        .fixture(
+            "27.2",
+            build: "27B60",
+            sdks: [
+                .iOS(Version(number: "27.2")),
+                SDK(platform: .watchOS, version: Version(number: "27.2")),
+                SDK(platform: .tvOS, version: Version(number: "27.2"))
+            ]
+        )
+    ]
+
+    private struct Fixture {
+        let caches: TemporaryDirectory
+        let applications: TemporaryDirectory
+        let app: URL
+        let logs = LogRecorder()
+        let shell: FakeShell
+        let prompt: FakePrompt
+        let core: Core
+
+        init(xcodes: [Xcode], agreements: [Bool], keepsOther: Bool = false, deleteFails: Bool = false) throws {
+            caches = try TemporaryDirectory()
+            applications = try TemporaryDirectory()
+            app = try applications.fakeXcode(named: "Xcode-27.2.app", build: "27B60")
+            var apps = [app]
+            if keepsOther {
+                try apps.append(applications.fakeXcode(named: "Xcode-27.2-copy.app", build: "27B60"))
+            }
+            try apps.append(applications.fakeXcode(named: "Xcode-27.3.app", build: "27C47"))
+            shell = .installedXcodes(apps) { call in
+                guard call.command.hasSuffix("/Contents/Developer/usr/bin/simctl") else { return (0, "", "") }
+                if call.args == ["runtime", "list", "-j"] {
+                    return (0, UninstallRuntimeTests.runtimeList, "")
+                }
+                return deleteFails ? (1, "", "simctl: runtime is in use\n") : (0, "", "")
+            }
+            prompt = FakePrompt(agreements: agreements)
+            core = Core.test(
+                logs: logs,
+                cachesDirectory: caches.url,
+                listXcodes: { xcodes },
+                shell: shell,
+                prompt: prompt,
+                applicationsDirectory: applications.url
+            )
+        }
+
+        var deletions: [[String]] {
+            shell.calls.values.filter { $0.args.prefix(2) == ["runtime", "delete"] }.map(\.args)
+        }
+    }
+
+    @Test
+    func `uninstall offers the runtimes only this xcode uses and deletes them when agreed`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, agreements: [true, true])
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true)
+
+        #expect(fixture.prompt.agreed.values.last == """
+        These simulator runtimes belong to Xcode 27.2 (27B60) and no other installed Xcode:
+          iOS 27.2 (24B8117), 8.32 GB
+          watchOS 27.2 (24R100), 4 GB
+        Delete them too?
+        """)
+        #expect(fixture.deletions == [["runtime", "delete", "A"], ["runtime", "delete", "B"]])
+        #expect(fixture.shell.calls.values.first { $0.args.first == "runtime" }?.command
+            == fixture.app.appendingPathComponent("Contents/Developer/usr/bin/simctl").path)
+        #expect(fixture.logs.messages.contains("Deleted the simulator runtime iOS 27.2 (24B8117), 8.32 GB."))
+        #expect(!FileManager.default.fileExists(atPath: fixture.app.path))
+    }
+
+    @Test
+    func `declining keeps the runtimes and still uninstalls xcode`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, agreements: [true, false])
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true)
+
+        #expect(fixture.prompt.agreed.values.count == 2)
+        #expect(fixture.deletions.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fixture.app.path))
+    }
+
+    @Test
+    func `nothing is offered while another installed xcode uses the same runtimes`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, agreements: [true], keepsOther: true)
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true)
+
+        #expect(fixture.prompt.agreed.values.count == 1)
+        #expect(fixture.deletions.isEmpty)
+    }
+
+    @Test
+    func `declining the xcode asks nothing about runtimes`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, agreements: [false])
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true)
+
+        #expect(fixture.prompt.agreed.values.count == 1)
+        #expect(!fixture.shell.calls.values.contains { $0.args.first == "runtime" })
+        #expect(FileManager.default.fileExists(atPath: fixture.app.path))
+    }
+
+    @Test
+    func `a runtime that cannot be deleted is a warning`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, agreements: [true, true], deleteFails: true)
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true)
+
+        #expect(fixture.logs.messages
+            .contains("Could not delete the simulator runtime iOS 27.2 (24B8117), 8.32 GB: simctl: runtime is in use"))
+        #expect(!FileManager.default.fileExists(atPath: fixture.app.path))
+    }
+}

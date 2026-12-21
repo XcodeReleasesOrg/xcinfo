@@ -100,4 +100,19 @@ struct TUIDialogTests {
         #expect(lines.contains { $0.contains("[ Yes ]   No") })
         #expect(lines.contains { $0.contains("┌") } && lines.contains { $0.contains("┘") })
     }
+
+    @Test
+    func `a question over several lines gets one row per line`() {
+        var model = TUIModel(sections: [])
+        model
+            .dialog =
+            TUIDialog(.confirm(prompt: "These simulator runtimes belong to Xcode 27.2:\n  iOS 27.2 (24B8117), 8.32 GB\nDelete them too?"))
+
+        let lines = TUIRenderer(usesColors: false).render(model, width: 80, height: 20)
+
+        #expect(lines.count == 20)
+        #expect(lines.allSatisfy { $0.count == 80 && !$0.contains("\n") })
+        #expect(lines.contains { $0.contains("│   iOS 27.2 (24B8117), 8.32 GB") })
+        #expect(lines.contains { $0.contains("│ Delete them too?") })
+    }
 }

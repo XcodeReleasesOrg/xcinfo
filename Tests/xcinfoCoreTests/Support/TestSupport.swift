@@ -191,16 +191,26 @@ final class FakePrompt: Sendable {
 
     private let answers: OSAllocatedUnfairLock<[String]>
     private let choiceIndices: OSAllocatedUnfairLock<[Int]>
-    private let agreement: Bool
+    private let agreements: OSAllocatedUnfairLock<[Bool]>
     private let passwords: OSAllocatedUnfairLock<[String]>
 
     private let cancelsOnSecret: Bool
 
-    init(answers: [String] = [], choices: [Int] = [], agree: Bool = true, passwords: [String] = [], cancelsOnSecret: Bool = false) {
+    convenience init(
+        answers: [String] = [],
+        choices: [Int] = [],
+        agree: Bool = true,
+        passwords: [String] = [],
+        cancelsOnSecret: Bool = false
+    ) {
+        self.init(answers: answers, choices: choices, agreements: [agree], passwords: passwords, cancelsOnSecret: cancelsOnSecret)
+    }
+
+    init(answers: [String] = [], choices: [Int] = [], agreements: [Bool], passwords: [String] = [], cancelsOnSecret: Bool = false) {
         self.cancelsOnSecret = cancelsOnSecret
         self.answers = OSAllocatedUnfairLock(initialState: answers)
         choiceIndices = OSAllocatedUnfairLock(initialState: choices)
-        agreement = agree
+        self.agreements = OSAllocatedUnfairLock(initialState: agreements)
         self.passwords = OSAllocatedUnfairLock(initialState: passwords)
     }
 
@@ -214,9 +224,9 @@ final class FakePrompt: Sendable {
                 chosen.append(choices.map(\.strippingANSI))
                 return choiceIndices.withLock { $0.isEmpty ? 0 : $0.removeFirst() }
             },
-            agree: { [agreed, agreement] message in
+            agree: { [agreed, agreements] message in
                 agreed.append(message.strippingANSI)
-                return agreement
+                return agreements.withLock { $0.count > 1 ? $0.removeFirst() : $0.first ?? true }
             },
             readLine: { [lines, answers] prompt in
                 lines.append(prompt)

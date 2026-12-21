@@ -622,6 +622,19 @@ public struct Core: Sendable {
             logger.log("Nothing was uninstalled.")
             return nil
         }
+        let others = try await installedXcodes(knownVersions: knownVersions).filter { $0.url != selected.url }
+        let runtimes = await runtimesToOffer(for: selected, keepingFor: others)
+        if !runtimes.isEmpty {
+            let list = runtimes.map { "  \($0.description)" }.joined(separator: "\n")
+            let deletesRuntimes = try await prompt.agree("""
+            These simulator runtimes belong to Xcode \(selected.xcode.displayName) and no other installed Xcode:
+            \(list)
+            Delete them too?
+            """)
+            if deletesRuntimes {
+                await deleteRuntimes(runtimes, with: selected)
+            }
+        }
         if deletePermanently {
             do {
                 try fileSystem.removeItem(selected.url)
