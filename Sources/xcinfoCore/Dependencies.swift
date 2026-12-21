@@ -54,6 +54,16 @@ public struct ProcessClient: Sendable {
     public var runPrivileged: @Sendable (_ command: String, _ password: String, _ arguments: [String]) async throws -> ProcessResult
     public var isRunningAsRoot: @Sendable () -> Bool = { false }
     public var isAppleSilicon: @Sendable () -> Bool = { true }
+    public var stream: @Sendable (_ command: String, _ arguments: [String])
+        -> AsyncThrowingStream<ProcessOutput, any Error> = { command, _ in
+            reportIssue("Unimplemented: processes.stream(\(command))")
+            return AsyncThrowingStream { $0.finish() }
+        }
+}
+
+public enum ProcessOutput: Sendable, Equatable {
+    case output(Data)
+    case exit(Int32)
 }
 
 @DependencyClient
@@ -196,7 +206,8 @@ extension ProcessClient: DependencyKey {
             var value: Int32 = 0
             var size = MemoryLayout<Int32>.size
             return sysctlbyname("hw.optional.arm64", &value, &size, nil, 0) == 0 && value == 1
-        }
+        },
+        stream: { command, arguments in ProcessRunner.stream(command, arguments: arguments) }
     )
 
     public static let testValue = ProcessClient()

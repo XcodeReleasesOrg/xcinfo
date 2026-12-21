@@ -161,7 +161,19 @@ final class FakeShell: Sendable {
                 return ProcessResult(exitStatus: result.exitStatus, stdout: result.stdout, stderr: result.stderr)
             },
             isRunningAsRoot: { [isRoot] in isRoot },
-            isAppleSilicon: { true }
+            isAppleSilicon: { true },
+            stream: { [calls, handler] command, args in
+                let call = ShellCall(command: command, args: args, password: nil)
+                calls.append(call)
+                let result = handler(call)
+                return AsyncThrowingStream { continuation in
+                    if !result.stdout.isEmpty {
+                        continuation.yield(.output(Data(result.stdout.utf8)))
+                    }
+                    continuation.yield(.exit(result.exitStatus))
+                    continuation.finish()
+                }
+            }
         )
     }
 

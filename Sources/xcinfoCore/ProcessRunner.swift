@@ -30,6 +30,38 @@ enum ProcessRunner {
         )
     }
 
+    static func stream(_ command: String, arguments: [String]) -> AsyncThrowingStream<ProcessOutput, any Error> {
+        AsyncThrowingStream { continuation in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = [command] + arguments
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            pipe.fileHandleForReading.readabilityHandler = { handle in
+                let data = handle.availableData
+                guard data.isEmpty else {
+                    continuation.yield(.output(data))
+                    return
+                }
+                handle.readabilityHandler = nil
+                process.waitUntilExit()
+                continuation.yield(.exit(process.terminationStatus))
+                continuation.finish()
+            }
+            continuation.onTermination = { termination in
+                if case .cancelled = termination, process.isRunning {
+                    process.terminate()
+                }
+            }
+            do {
+                try process.run()
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
+    }
+
     static let archiveUtilityURL = URL(fileURLWithPath: "/usr/bin/archiveutil")
 
     static var archiveUtility: AEAExtractor.ArchiveUtility? {

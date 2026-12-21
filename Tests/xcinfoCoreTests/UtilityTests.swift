@@ -64,6 +64,25 @@ struct SpeedMeasurementsTests {
 
 struct ProcessRunnerTests {
     @Test
+    func `stream delivers all output in order and then the exit status`() async throws {
+        var output = Data()
+        var exitStatus: Int32?
+        for try await event in ProcessRunner.stream("sh", arguments: ["-c", "yes | head -n 100000; echo done >&2; exit 3"]) {
+            switch event {
+            case let .output(data):
+                #expect(exitStatus == nil)
+                output.append(data)
+            case let .exit(status):
+                exitStatus = status
+            }
+        }
+
+        #expect(exitStatus == 3)
+        #expect(output.count == 200_005)
+        #expect(String(decoding: output.suffix(5), as: UTF8.self) == "done\n")
+    }
+
+    @Test
     func `run captures standard output and the exit status`() async throws {
         let result = try await ProcessRunner.run("echo", arguments: ["hello", "world"])
 
