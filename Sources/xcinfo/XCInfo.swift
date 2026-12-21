@@ -17,7 +17,7 @@ struct XCInfo: AsyncParsableCommand {
         abstract: "Lists, installs and removes Xcode versions using xcodereleases.com.",
         discussion: """
         Exit codes: 0 success, 1 unexpected error, 3 version not found, 4 sign-in failed, \
-        5 download failed, 6 extraction failed, 7 installation failed, 8 uninstallation failed, \
+        5 download failed or archive mismatch, 6 extraction failed, 7 installation failed, 8 uninstallation failed, \
         9 xcodereleases.com or cache unavailable, 10 an answer was needed with --non-interactive or after the input ended, \
         130 stopped with Ctrl-C (143 with SIGTERM; a paused download resumes on the next run). Invalid arguments exit with 64.
         """,

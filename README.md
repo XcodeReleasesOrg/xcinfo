@@ -147,9 +147,9 @@ Xcode comes as `.xip` and, from Xcode 27.3, also as Apple Encrypted Archive (`.a
 - A signed `.aea` is opened with the AppleArchive framework, after its embedded certificate chain is checked against Apple Root CA - G3 and the "Apple Platform Signing ECC CA 1 - G1" intermediate. A chain or signature that does not check out stops the extraction; nothing is extracted.
 - Other `.aea` profiles are extracted with Apple's `archiveutil extractXcodeAEA`, available from macOS 15. On older macOS they stop with exit code 6.
 - `.xip` archives are extracted with the built-in unxip.
-- Downloads take the format from Apple's download list: the `.xip` when Apple offers both, the `.aea` when that is all there is. `--archive-format xip|aea` forces one; if Apple does not offer it, the command stops and says what is offered. Without a list, a missing `.xip` (HTTP 404) is retried as the `.aea` at the same path, and the output says that this address was derived. `-v` lists which archives Apple offers.
-- After a download, and before installing from `--archive-path`, xcinfo checks the archive's SHA-1 against xcodereleases.com when the list has one. A mismatch after a download fails with exit code 5 and keeps the file; for an `--archive-path` archive it warns and asks whether to install anyway. `--no-verify` skips the check. xcodereleases.com lists SHA-1 checksums for `.xip` archives only; an `.aea` is checked by its signature instead.
-- If the archive is already in the download folder, xcinfo checks it first (SHA-1 for a `.xip`, Apple signature for an `.aea`) and uses it instead of downloading again. A file it cannot confirm is never replaced silently: on a terminal xcinfo asks, otherwise it stops; `--overwrite` moves the old file to the Trash and downloads anew.
+- Downloads use the archives xcodereleases.com lists for the version: the `.xip` first and, when it fails (an HTTP error, a refused authorization or a timeout), the listed `.aea`. When Apple's download list is known, only archives Apple offers are used, so a version Apple offers only as `.aea` downloads the `.aea`. `--archive-format xip|aea` forces one; if it is not offered, the command stops and says what is. Stopping with Ctrl-C never switches to the other archive. `-v` lists which archives Apple offers.
+- After a download, and before installing from `--archive-path`, xcinfo checks the archive's size and SHA-1 against the values xcodereleases.com lists for that archive, `.xip` and `.aea` alike. A mismatch after a download fails with exit code 5 and keeps the file; for an `--archive-path` archive it warns and asks whether to install anyway. `--no-verify` skips the check. An `.aea` without a listed SHA-1 is checked by its signature instead.
+- If the archive is already in the download folder, xcinfo checks it first (size and SHA-1 from xcodereleases.com, or the Apple signature for an `.aea` without a SHA-1) and uses it instead of downloading again. A file it cannot confirm is never replaced silently: on a terminal xcinfo asks, otherwise it stops; `--overwrite` moves the old file to the Trash and downloads anew.
 - `install --archive-path <file>` needs no version: xcinfo reads the build from the extracted app and looks it up on xcodereleases.com. A version given as well is used, with a warning if the archive contains another build.
 
 ## Downloads
@@ -196,7 +196,7 @@ $ xcinfo installed --json
     "build" : "27C5035i",
     "path" : "/Applications/Xcode_27.3_beta_2.app",
     "version" : "27.3 Beta 2",
-    "xcode" : { … the entry from xcodereleases.com … }
+    "xcode" : { … the entry from the xcodereleases.com API v1 … }
   }
 ]
 $ xcinfo info 99 --json
@@ -206,7 +206,7 @@ $ xcinfo info 99 --json
 }
 ```
 
-Versions with two downloads have an extra `"architecture"` field (`"appleSilicon"` or `"universal"`) next to the entry's keys.
+The `"xcode"` objects use the format of the [xcodereleases.com API v1](https://xcodereleases.com/api/1/all.json) (`releaseKind`, `releaseDate`, `supportedOSRange`, `sdks` and `compilers` as arrays, `links` with `kind`, `checksums` and `sizeInBytes` per link). Versions with two downloads have an extra `"architecture"` field (`"appleSilicon"` or `"universal"`) next to the entry's keys.
 
 ### Exit codes
 
@@ -216,7 +216,7 @@ Versions with two downloads have an extra `"architecture"` field (`"appleSilicon
 | 1 | Unexpected error |
 | 3 | Version not found |
 | 4 | Sign-in failed |
-| 5 | Download failed, or the archive's checksum does not match |
+| 5 | Download failed, or the archive's size or checksum does not match |
 | 6 | Extraction failed |
 | 7 | Installation failed |
 | 8 | Uninstallation failed |
@@ -247,6 +247,15 @@ Versions with two downloads have an extra `"architecture"` field (`"appleSilicon
 xcinfo is licensed under the GNU Lesser General Public License 3.0 ([COPYING.LESSER](COPYING.LESSER)), which builds on the GNU General Public License 3.0 ([COPYING](COPYING)).
 
 ## Changelog
+
+### Version 3.0.0
+
+- The list of Xcode versions comes from the xcodereleases.com API v1 (`/api/1/all.json`) through the official XcodeReleases Swift package, instead of `data.json`
+- `--json` prints entries in the API v1 format; scripts that read the old keys (`date`, `requires`, `links.download`, `checksums`) need to be updated
+- The cached list is `~/Library/Caches/xcinfo/xcinfo-v1.json`; the old `xcinfo.json` is ignored and removed on the next update
+- When xcodereleases.com lists a `.xip` and an `.aea`, the `.xip` is downloaded first and the `.aea` is the fallback; the `.aea` address is no longer derived from the `.xip`
+- Size and SHA-1 are checked per archive, now also for `.aea`; a size mismatch fails with exit code 5
+- `info` and the terminal UI show every archive with its size
 
 ### Version 2.1.0
 

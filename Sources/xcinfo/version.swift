@@ -3,4 +3,4 @@
 //  LGPL-3.0 license - see COPYING.LESSER
 //
 
-let version = "2.1.0"
+let version = "3.0.0"
