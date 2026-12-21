@@ -329,7 +329,14 @@ public struct TUIRenderer: Sendable {
             group.flatMap { label, value, url -> [[Span]] in
                 let style: Style = url == nil ? .value : .link
                 let inline = "  \(label): \(value)"
-                guard inline.count > width else { return [[Span("  \(label): ", .label), Span(value, style, link: url)]] }
+                guard inline.count > width else {
+                    let target = url.map(\.absoluteString).flatMap { value.hasPrefix($0) ? $0 : nil } ?? ""
+                    return [[
+                        Span("  \(label): ", .label),
+                        Span(target, .link, link: url),
+                        Span(String(value.dropFirst(target.count)), .value)
+                    ]]
+                }
                 return [[Span("  \(label):", .label)]] + "    \(value)".pathWrapped(to: width, indent: 4)
                     .map { [Span(String($0.prefix(4))), Span(String($0.dropFirst(4)), style, link: url)] }
             }
