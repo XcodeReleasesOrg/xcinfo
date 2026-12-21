@@ -339,6 +339,12 @@ struct CommandLineTests {
     }
 
     @Test
+    func `uninstall can keep the runtimes`() throws {
+        #expect(try parse(XCInfo.Uninstall.self, ["uninstall", "27.2", "--keep-runtimes"]).keepsRuntimes)
+        #expect(try !parse(XCInfo.Uninstall.self, ["uninstall", "27.2"]).keepsRuntimes)
+    }
+
+    @Test
     func `signin takes an optional apple id and has a login alias`() throws {
         let plain = try parse(XCInfo.SignIn.self, ["signin"])
         let withAccount = try parse(XCInfo.SignIn.self, ["login", " user@example.invalid ", "--json"])

@@ -28,12 +28,16 @@ extension XCInfo {
         @Flag(name: .customLong("delete-permanently"), help: "Delete the Xcode right away instead of moving it to the Trash.")
         var deletePermanently: Bool = false
 
+        @Flag(name: .customLong("keep-runtimes"), help: "Keep the simulator runtimes of this Xcode without asking.")
+        var keepsRuntimes: Bool = false
+
         func run() async throws {
             try await globals.run { core, output in
                 let removed = try await core.uninstall(
                     xcodeVersion?.lowercased(),
                     updateVersionList: listOptions.updateList,
-                    deletePermanently: deletePermanently
+                    deletePermanently: deletePermanently,
+                    keepsRuntimes: keepsRuntimes
                 )
                 if output.options.isJSON {
                     try output.printJSON(PathPayload(path: removed?.url.path))

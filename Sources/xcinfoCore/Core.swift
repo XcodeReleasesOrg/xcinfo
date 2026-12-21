@@ -588,7 +588,12 @@ public struct Core: Sendable {
     }
 
     @discardableResult
-    public func uninstall(_ version: String?, updateVersionList: Bool, deletePermanently: Bool = false) async throws -> XcodeApplication? {
+    public func uninstall(
+        _ version: String?,
+        updateVersionList: Bool,
+        deletePermanently: Bool = false,
+        keepsRuntimes: Bool = false
+    ) async throws -> XcodeApplication? {
         let knownVersions: [Xcode] = try await list(shouldUpdate: updateVersionList)
         guard !knownVersions.isEmpty else {
             throw CoreError.uninstallationFailed("No Xcode releases found.")
@@ -622,8 +627,8 @@ public struct Core: Sendable {
             logger.log("Nothing was uninstalled.")
             return nil
         }
-        let others = try await installedXcodes(knownVersions: knownVersions).filter { $0.url != selected.url }
-        let runtimes = await runtimesToOffer(for: selected, keepingFor: others)
+        let others = keepsRuntimes ? [] : try await installedXcodes(knownVersions: knownVersions).filter { $0.url != selected.url }
+        let runtimes = keepsRuntimes ? [] : await runtimesToOffer(for: selected, keepingFor: others)
         if !runtimes.isEmpty {
             let list = runtimes.map { "  \($0.description)" }.joined(separator: "\n")
             let deletesRuntimes = try await prompt.agree("""

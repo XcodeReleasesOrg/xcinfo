@@ -105,7 +105,7 @@ If the setup after the extraction does not finish, xcinfo says where the extract
 
 ### uninstall
 
-`xcinfo uninstall 26.6` asks with the full path of the Xcode it is about to remove and moves it to the Trash. `--delete-permanently` deletes it right away; if the Trash can't be used, `uninstall` stops and suggests that flag. Without a version it asks which installed Xcode to remove. After the confirmation it lists the simulator runtimes that match the SDKs of that Xcode and of no other installed Xcode, with their sizes, and asks whether to delete them too (`simctl runtime delete`); a runtime that cannot be deleted is a warning.
+`xcinfo uninstall 26.6` asks with the full path of the Xcode it is about to remove and moves it to the Trash. `--delete-permanently` deletes it right away; if the Trash can't be used, `uninstall` stops and suggests that flag. Without a version it asks which installed Xcode to remove. After the confirmation it lists the simulator runtimes that match the SDKs of that Xcode and of no other installed Xcode, with their sizes, and asks whether to delete them too (`simctl runtime delete`); a runtime that cannot be deleted is a warning. `--keep-runtimes` skips that question.
 
 ### signin
 

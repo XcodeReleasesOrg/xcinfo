@@ -1322,6 +1322,17 @@ struct UninstallRuntimeTests {
     }
 
     @Test
+    func `keep runtimes asks nothing about runtimes`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, agreements: [true])
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true, keepsRuntimes: true)
+
+        #expect(fixture.prompt.agreed.values.count == 1)
+        #expect(!fixture.shell.calls.values.contains { $0.args.first == "runtime" })
+        #expect(!FileManager.default.fileExists(atPath: fixture.app.path))
+    }
+
+    @Test
     func `declining the xcode asks nothing about runtimes`() async throws {
         let fixture = try Fixture(xcodes: xcodes, agreements: [false])
 
