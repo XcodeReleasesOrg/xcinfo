@@ -189,7 +189,7 @@ Xcode comes as `.xip` and, from Xcode 27.3, also as Apple Encrypted Archive (`.a
 - `--non-interactive` never asks. Where xcinfo would ask a question, it fails with exit code 10 and prints the question and its choices, so you can give the answer up front: an exact version or build number, `--apple-silicon` or `--universal`, `--overwrite`, `--no-verify`.
 - Without a terminal on standard input, a choice between versions and a missing Apple ID or password fail with exit code 10; yes/no questions read their answer from standard input and fail with exit code 10 when it ends. With `--json`, choices fail the same way, so the output stays valid JSON.
 - Running as root, the administrator steps of `install` and `switch` run directly, without `sudo` and without asking for a password.
-- `--prevent-sleep` keeps the Mac awake during a download. `--no-sleep` still works but is deprecated, and `--sleep` lets the Mac sleep.
+- `--prevent-sleep` keeps the Mac awake during a download.
 
 ## Output
 
@@ -237,9 +237,8 @@ The `"xcode"` objects use the format of the [xcodereleases.com API v1](https://x
 
 ## Migrating from 1.x
 
-- `--xip-path` and `--preserve-xip` are now `--archive-path` and `--preserve-archive`; the old names still work.
-- `--use-system-unxip` is still accepted but does nothing: `.xip` archives are always extracted with the built-in unxip.
-- `--no-sleep` is now `--prevent-sleep`; the old flag still works.
+- `--xip-path` and `--preserve-xip` are now `--archive-path` and `--preserve-archive`, and `--no-sleep` is now `--prevent-sleep`. Since 3.0.0 the old names are rejected as unknown options.
+- `--use-system-unxip` is gone: `.xip` archives are always extracted with the built-in unxip.
 - The Keychain items `xcinfo.appleid`, `xcinfo.session` and `xcinfo.cookies` are moved into the single item `xcinfo` on the first run and deleted, the stored password included. Apple cookies in `~/Library/HTTPStorages/xcinfo.binarycookies` are removed on the next sign-in or `cleanup`.
 - `uninstall` moves Xcode to the Trash instead of deleting it; `--delete-permanently` deletes it.
 - A version without a qualifier means the final release, and `download` and `install` choose the Apple silicon or Universal download themselves. 1.x asked in both cases.
@@ -260,6 +259,7 @@ xcinfo is licensed under the GNU Lesser General Public License 3.0 ([COPYING.LES
 
 ### Version 3.0.0
 
+- Breaking: the deprecated flags are removed and now fail as unknown options (exit code 64): use `--archive-path` instead of `--xip-path`, `--preserve-archive` instead of `--preserve-xip`, `--prevent-sleep` instead of `--no-sleep`; `--sleep` (the default) and `--use-system-unxip` (the built-in unxip is always used) have no replacement
 - The list of Xcode versions comes from the xcodereleases.com API v1 (`/api/1/all.json`) through the official XcodeReleases Swift package, instead of `data.json`
 - `--json` prints entries in the API v1 format; scripts that read the old keys (`date`, `requires`, `links.download`, `checksums`) need to be updated
 - The cached list is `~/Library/Caches/xcinfo/xcinfo-v1.json`; the old `xcinfo.json` is ignored and removed on the next update

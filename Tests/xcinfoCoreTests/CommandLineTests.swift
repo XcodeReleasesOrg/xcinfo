@@ -120,7 +120,7 @@ struct CommandLineTests {
 
         #expect(download.versionOptions.xcodeVersion.description == "15.0")
         #expect(download.downloadOptions.downloadDirectory == URL(fileURLWithPath: "\(NSHomeDirectory())/Downloads").standardizedFileURL)
-        #expect(!download.downloadOptions.disableSleep)
+        #expect(!download.downloadOptions.options.disableSleep)
         #expect(download.downloadOptions.options.destination == download.downloadOptions.downloadDirectory)
     }
 
@@ -162,15 +162,25 @@ struct CommandLineTests {
     }
 
     @Test
-    func `no sleep keeps the system awake`() throws {
-        let noSleep = try parse(XCInfo.Download.self, ["download", "15.0", "--no-sleep"])
-        let sleep = try parse(XCInfo.Download.self, ["download", "15.0", "--sleep"])
+    func `prevent sleep keeps the system awake`() throws {
+        #expect(try parse(XCInfo.Download.self, ["download", "15.0", "--prevent-sleep"]).downloadOptions.options.disableSleep)
+    }
 
-        let preventSleep = try parse(XCInfo.Download.self, ["download", "15.0", "--prevent-sleep"])
+    @Test(arguments: [
+        ["download", "15.0", "--no-sleep"],
+        ["download", "15.0", "--sleep"],
+        ["install", "15.0", "--no-sleep"],
+        ["install", "15.0", "--xip-path", "/tmp/Xcode.xip"],
+        ["install", "15.0", "--preserve-xip"],
+        ["install", "15.0", "--use-system-unxip"],
+        ["extract", "/tmp/Xcode.xip", "--use-system-unxip"]
+    ])
+    func `the flags removed in 3.0 are unknown options`(arguments: [String]) throws {
+        let error = try #require(throws: (any Error).self) { try XCInfo.parseAsRoot(arguments) }
+        let flag = try #require(arguments.first { $0.hasPrefix("--") })
 
-        #expect(noSleep.downloadOptions.options.disableSleep)
-        #expect(!sleep.downloadOptions.options.disableSleep)
-        #expect(preventSleep.downloadOptions.options.disableSleep)
+        #expect(XCInfo.message(for: error) == "Unknown option '\(flag)'")
+        #expect(XCInfo.exitCode(for: error).rawValue == 64)
     }
 
     @Test
@@ -181,7 +191,6 @@ struct CommandLineTests {
         #expect(options.xcodeVersion?.description == "latest")
         #expect(options.archiveFile == nil)
         #expect(options.extractionOptions.installationDirectory == URL(fileURLWithPath: "/Applications"))
-        #expect(!options.extractionOptions.useSystemUnxip)
         #expect(!options.shouldPreserveArchive)
         #expect(!options.skipSymlinkCreation)
         #expect(!options.skipXcodeSelection)
@@ -243,11 +252,10 @@ struct CommandLineTests {
     func `install options are parsed`() throws {
         let install = try parse(XCInfo.Install.self, [
             "install", "15.0",
-            "--xip-path", "/tmp/Xcode.xip",
+            "--archive-path", "/tmp/Xcode.xip",
             "-i", "/tmp/Apps",
             "-d", "/tmp/Downloads",
-            "--use-system-unxip",
-            "--preserve-xip",
+            "--preserve-archive",
             "--no-symlink",
             "--no-xcode-select",
             "--no-update-list"
@@ -257,7 +265,6 @@ struct CommandLineTests {
         #expect(options.archiveFile?.path == "/tmp/Xcode.xip")
         #expect(options.extractionOptions.installationDirectory.path == "/tmp/Apps")
         #expect(options.downloadOptions.downloadDirectory.path == "/tmp/Downloads")
-        #expect(options.extractionOptions.useSystemUnxip)
         #expect(options.extractionOptions.options.destination.path == "/tmp/Apps")
         #expect(options.shouldPreserveArchive)
         #expect(options.skipSymlinkCreation)
@@ -265,12 +272,10 @@ struct CommandLineTests {
         #expect(!install.listOptions.updateList)
     }
 
-    @Test(arguments: [
-        ["--archive-path", "/tmp/Xcode.aea", "--preserve-archive"],
-        ["--xip-path", "/tmp/Xcode.aea", "--preserve-xip"]
-    ])
-    func `archive options accept the new names and the deprecated xip names`(arguments: [String]) throws {
-        let options = try parse(XCInfo.Install.self, ["install", "15.0"] + arguments).installationOptions
+    @Test
+    func `archive options take an aea archive`() throws {
+        let options = try parse(XCInfo.Install.self, ["install", "15.0", "--archive-path", "/tmp/Xcode.aea", "--preserve-archive"])
+            .installationOptions
 
         #expect(options.archiveFile?.path == "/tmp/Xcode.aea")
         #expect(options.shouldPreserveArchive)
@@ -296,12 +301,6 @@ struct CommandLineTests {
     }
 
     @Test
-    func `use system unxip is still accepted but hidden`() throws {
-        #expect(try parse(XCInfo.Extract.self, ["extract", "/tmp/Xcode.xip", "--use-system-unxip"]).extractionOptions.useSystemUnxip)
-        #expect(!XCInfo.Extract.helpMessage().contains("use-system-unxip"))
-    }
-
-    @Test
     func `install accepts the long installation directory option`() throws {
         let install = try parse(XCInfo.Install.self, ["install", "15.0", "--installation-directory", "/tmp/Apps"])
 
@@ -310,11 +309,10 @@ struct CommandLineTests {
 
     @Test
     func `extract takes a source and extraction options`() throws {
-        let extract = try parse(XCInfo.Extract.self, ["extract", "/tmp/Xcode.xip", "-i", "/tmp/Apps", "--use-system-unxip"])
+        let extract = try parse(XCInfo.Extract.self, ["extract", "/tmp/Xcode.xip", "-i", "/tmp/Apps"])
 
         #expect(extract.source.path == "/tmp/Xcode.xip")
         #expect(extract.extractionOptions.installationDirectory.path == "/tmp/Apps")
-        #expect(extract.extractionOptions.useSystemUnxip)
     }
 
     @Test

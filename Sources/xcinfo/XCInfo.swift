@@ -125,13 +125,6 @@ struct DownloadOptions: ParsableArguments {
     @Flag(name: .customLong("prevent-sleep"), help: "Keep the Mac awake while downloading.")
     var preventSleep: Bool = false
 
-    @Flag(
-        name: .customLong("sleep"),
-        inversion: .prefixedNo,
-        help: "Deprecated, use --prevent-sleep. --no-sleep keeps the Mac awake, --sleep lets it sleep."
-    )
-    var allowsSleep: Bool?
-
     @Option(
         name: .customLong("archive-format"),
         help: "Download this archive format (xip or aea) instead of choosing automatically, which prefers .xip."
@@ -177,10 +170,6 @@ struct DownloadOptions: ParsableArguments {
             throw ValidationError("--connections must be between 1 and 16.")
         }
     }
-
-    var disableSleep: Bool {
-        preventSleep || allowsSleep == false
-    }
 }
 
 struct ExtractionOptions: ParsableArguments {
@@ -190,18 +179,6 @@ struct ExtractionOptions: ParsableArguments {
         completion: .directory
     )
     var installationDirectory: URL = .init(fileURLWithPath: "/Applications")
-
-    @Flag(help: .hidden)
-    var useSystemUnxip: Bool = false
-
-    func reportDeprecations(to output: TerminalRenderer) {
-        if useSystemUnxip {
-            output.render(.message(
-                "--use-system-unxip is no longer needed: xcinfo always extracts .xip archives with its built-in unxip.",
-                .warning
-            ))
-        }
-    }
 }
 
 struct InstallationOptions: ParsableArguments {
@@ -212,8 +189,8 @@ struct InstallationOptions: ParsableArguments {
     var xcodeVersion: XcodeVersion?
 
     @Option(
-        name: [.customLong("archive-path"), .customLong("xip-path")],
-        help: "The path to an existing Xcode archive (.xip or .aea). --xip-path is a deprecated alias.",
+        name: .customLong("archive-path"),
+        help: "The path to an existing Xcode archive (.xip or .aea).",
         completion: .file(extensions: ArchiveFormat.fileExtensions)
     )
     var archiveFile: URL?
@@ -225,8 +202,8 @@ struct InstallationOptions: ParsableArguments {
     var extractionOptions: ExtractionOptions
 
     @Flag(
-        name: [.customLong("preserve-archive"), .customLong("preserve-xip")],
-        help: "Keep the downloaded archive after extraction. --preserve-xip is a deprecated alias."
+        name: .customLong("preserve-archive"),
+        help: "Keep the downloaded archive after extraction."
     )
     var shouldPreserveArchive: Bool = false
 

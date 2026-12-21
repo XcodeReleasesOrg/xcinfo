@@ -49,7 +49,7 @@ extension DownloadOptions {
     var options: Core.DownloadOptions {
         .init(
             destination: downloadDirectory,
-            disableSleep: disableSleep,
+            disableSleep: preventSleep,
             verifiesChecksum: !skipsVerification,
             archiveFormat: archiveFormat,
             overwritesExistingFile: overwritesExistingFile,
