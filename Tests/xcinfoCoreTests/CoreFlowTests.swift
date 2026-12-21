@@ -1354,3 +1354,136 @@ struct UninstallRuntimeTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.app.path))
     }
 }
+
+struct UninstallSelectionTests {
+    private let xcodes = [
+        Xcode.fixture("27.3", build: "27C47"),
+        .fixture("27.4", build: "27D5", release: .beta(1)),
+        .fixture("27.2", build: "27B60")
+    ]
+
+    private struct Fixture {
+        let applications: TemporaryDirectory
+        let caches: TemporaryDirectory
+        let removed: URL
+        let others: [URL]
+        let logs = LogRecorder()
+        let shell: FakeShell
+        let prompt: FakePrompt
+        let core: Core
+
+        init(xcodes: [Xcode], others: [(String, String)], linked: Bool, selected: Bool, agreements: [Bool]) throws {
+            applications = try TemporaryDirectory()
+            caches = try TemporaryDirectory()
+            let removed = try applications.fakeXcode(named: "Xcode_27.2.app", build: "27B60")
+            self.removed = removed
+            let applications = applications
+            self.others = try others.map { try applications.fakeXcode(named: $0.0, build: $0.1) }
+            if linked {
+                try FileManager.default.createSymbolicLink(
+                    at: applications.url.appendingPathComponent("Xcode.app"),
+                    withDestinationURL: removed
+                )
+            }
+            shell = .installedXcodes([removed] + self.others) { call in
+                guard call.command == "xcode-select", call.args == ["-p"] else { return (0, "", "") }
+                return selected ? (0, removed.appendingPathComponent("Contents/Developer").path + "\n", "") : (
+                    0,
+                    "/Library/Developer/CommandLineTools\n",
+                    ""
+                )
+            }
+            prompt = FakePrompt(agreements: agreements, passwords: ["sudo-password"])
+            core = Core.test(
+                logs: logs,
+                cachesDirectory: caches.url,
+                listXcodes: { xcodes },
+                shell: shell,
+                prompt: prompt,
+                applicationsDirectory: applications.url
+            )
+        }
+
+        var link: URL {
+            applications.url.appendingPathComponent("Xcode.app")
+        }
+    }
+
+    @Test
+    func `removing the selected xcode offers the newest remaining release and switches to it`() async throws {
+        let fixture = try Fixture(
+            xcodes: xcodes,
+            others: [("Xcode_27.3.app", "27C47"), ("Xcode_27.4_beta.app", "27D5")],
+            linked: true,
+            selected: true,
+            agreements: [true, true]
+        )
+        let replacement = fixture.applications.url.appendingPathComponent("Xcode_27.3.app")
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true, keepsRuntimes: true)
+
+        #expect(fixture.prompt.agreed.values.last == """
+        Xcode 27.2 (27B60) was the selected Xcode (\(fixture.link.path) pointed to it and xcode-select used it). \
+        Switch to Xcode 27.3 (27C47) at \(replacement.path)?
+        """)
+        #expect(fixture.shell.privilegedCalls.last?.command == "xcode-select")
+        #expect(fixture.shell.privilegedCalls.last?.args == ["-s", replacement.path])
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.link.path) == replacement.path)
+        #expect(!FileManager.default.fileExists(atPath: fixture.removed.path))
+    }
+
+    @Test
+    func `only the link is changed when xcode-select used another xcode`() async throws {
+        let fixture = try Fixture(
+            xcodes: xcodes,
+            others: [("Xcode_27.3.app", "27C47")],
+            linked: true,
+            selected: false,
+            agreements: [true, true]
+        )
+        let replacement = fixture.applications.url.appendingPathComponent("Xcode_27.3.app")
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true, keepsRuntimes: true)
+
+        #expect(fixture.shell.privilegedCalls.isEmpty)
+        #expect(fixture.prompt.secrets.values.isEmpty)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.link.path) == replacement.path)
+    }
+
+    @Test
+    func `declining the switch warns with the switch command`() async throws {
+        let fixture = try Fixture(
+            xcodes: xcodes,
+            others: [("Xcode_27.3.app", "27C47")],
+            linked: false,
+            selected: true,
+            agreements: [true, false]
+        )
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true, keepsRuntimes: true)
+
+        #expect(fixture.shell.privilegedCalls.isEmpty)
+        #expect(fixture.logs.messages.contains("No Xcode is selected now. Switch later with: xcinfo switch 27c47"))
+    }
+
+    @Test
+    func `without another xcode the dead link is removed`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, others: [], linked: true, selected: true, agreements: [true])
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true, keepsRuntimes: true)
+
+        #expect(fixture.prompt.agreed.values.count == 1)
+        #expect(!FileManager.default.isSymbolicLink(atPath: fixture.link.path))
+        #expect(fixture.logs.messages.contains { $0.contains("no other Xcode is installed. The link was removed.") })
+    }
+
+    @Test
+    func `an xcode that was not selected asks nothing more`() async throws {
+        let fixture = try Fixture(xcodes: xcodes, others: [("Xcode_27.3.app", "27C47")], linked: false, selected: false, agreements: [true])
+
+        try await fixture.core.uninstall("27.2", updateVersionList: true, keepsRuntimes: true)
+
+        #expect(fixture.prompt.agreed.values.count == 1)
+        #expect(fixture.shell.privilegedCalls.isEmpty)
+    }
+}

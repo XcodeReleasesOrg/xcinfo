@@ -105,7 +105,7 @@ If the setup after the extraction does not finish, xcinfo says where the extract
 
 ### uninstall
 
-`xcinfo uninstall 26.6` asks with the full path of the Xcode it is about to remove and moves it to the Trash. `--delete-permanently` deletes it right away; if the Trash can't be used, `uninstall` stops and suggests that flag. Without a version it asks which installed Xcode to remove. After the confirmation it lists the simulator runtimes that match the SDKs of that Xcode and of no other installed Xcode, with their sizes, and asks whether to delete them too (`simctl runtime delete`); a runtime that cannot be deleted is a warning. `--keep-runtimes` skips that question.
+`xcinfo uninstall 26.6` asks with the full path of the Xcode it is about to remove and moves it to the Trash. `--delete-permanently` deletes it right away; if the Trash can't be used, `uninstall` stops and suggests that flag. Without a version it asks which installed Xcode to remove. After the confirmation it lists the simulator runtimes that match the SDKs of that Xcode and of no other installed Xcode, with their sizes, and asks whether to delete them too (`simctl runtime delete`); a runtime that cannot be deleted is a warning. `--keep-runtimes` skips that question. If `/Applications/Xcode.app` or `xcode-select` pointed to the removed Xcode, it offers to switch to the newest remaining release (like `switch`, with the administrator password for `xcode-select`); declined or without a terminal, it prints the `xcinfo switch` command instead. Without another Xcode it removes the dead link.
 
 ### signin
 
@@ -266,7 +266,7 @@ xcinfo is licensed under the GNU Lesser General Public License 3.0 ([COPYING.LES
 - When xcodereleases.com lists a `.xip` and an `.aea`, the `.xip` is downloaded first and the `.aea` is the fallback; the `.aea` address is no longer derived from the `.xip`
 - Size and SHA-1 are checked per archive, now also for `.aea`; a size mismatch fails with exit code 5
 - `info` and the terminal UI show every archive with its size and SHA-1
-- `uninstall` offers to delete the simulator runtimes that only the removed Xcode uses
+- `uninstall` offers to delete the simulator runtimes that only the removed Xcode uses (`--keep-runtimes` skips this), and to switch to another Xcode when the removed one was selected
 - `install --runtimes ios,watchos` (or `all`) installs simulator runtimes after the installation, and `xcinfo runtimes <version> <platforms>` installs them for an installed Xcode, both with `xcodebuild -downloadPlatform` (Xcode 26 and later); the terminal UI offers them in the install dialog and with `t`
 
 ### Version 2.1.0

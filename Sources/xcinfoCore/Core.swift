@@ -179,8 +179,8 @@ public struct Core: Sendable {
     @Dependency(\.downloads) private var downloads
     @Dependency(\.extraction) private var extraction
     @Dependency(\.processes) var processes
-    @Dependency(\.prompt) private var prompt
-    @Dependency(\.fileSystem) private var fileSystem
+    @Dependency(\.prompt) var prompt
+    @Dependency(\.fileSystem) var fileSystem
     @Dependency(\.workspace) private var workspace
 
     var signingTrust: AEASigningTrust = .apple
@@ -627,7 +627,9 @@ public struct Core: Sendable {
             logger.log("Nothing was uninstalled.")
             return nil
         }
-        let others = keepsRuntimes ? [] : try await installedXcodes(knownVersions: knownVersions).filter { $0.url != selected.url }
+        let others = try await installedXcodes(knownVersions: knownVersions)
+            .filter { $0.url.resolvingSymlinksInPath() != selected.url.resolvingSymlinksInPath() }
+        let selection = await selectionState(of: selected)
         let runtimes = keepsRuntimes ? [] : await runtimesToOffer(for: selected, keepingFor: others)
         if !runtimes.isEmpty {
             let list = runtimes.map { "  \($0.description)" }.joined(separator: "\n")
@@ -647,6 +649,7 @@ public struct Core: Sendable {
                 throw CoreError.uninstallationFailed("Could not delete \(selected.url.path): \(error.localizedDescription)")
             }
             logger.success("Deleted Xcode \(selected.xcode.description) at \(selected.url.path).")
+            await replaceSelection(selection, of: selected, with: others)
             return selected
         }
         let trashedURL: URL?
@@ -659,6 +662,7 @@ public struct Core: Sendable {
             """)
         }
         logger.success("Moved Xcode \(selected.xcode.description) to the Trash\(trashedURL.map { ": \($0.path)" } ?? ".")")
+        await replaceSelection(selection, of: selected, with: others)
         return selected
     }
 
