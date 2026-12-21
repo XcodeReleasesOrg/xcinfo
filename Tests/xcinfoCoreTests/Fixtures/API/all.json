@@ -1,0 +1,1016 @@
+[
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "2100.5.3.3",
+          "number": "21.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.4.4.3.6",
+          "number": "6.4.4"
+        }
+      }
+    ],
+    "isCurrent": true,
+    "links": [
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "checksums": {
+          "sha1": "fcff971a9c3737d807eca5d1ee96dca1606b2544"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2072504600,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_27.3/Xcode_27.3.xip"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "checksums": {
+          "sha1": "2fff63793d86d398152afac551f1e73a0af7935c"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2171974954,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_27.3/Xcode_27.3.aea"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 14,
+      "month": 12,
+      "year": 2026
+    },
+    "releaseKind": {
+      "name": "release"
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "26C57",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "24C60",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "24S306",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "24K308",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "24N308",
+          "number": "27.3"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "26.6"
+      }
+    },
+    "version": {
+      "build": "27C47",
+      "number": "27.3"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "2100.4.3.3",
+          "number": "21.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.4.4.3.6",
+          "number": "6.4.4"
+        }
+      }
+    ],
+    "links": [
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "checksums": {
+          "sha1": "878913dc340a5badd0daef5505471b62ac91db2f"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2078193925,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_27.3_beta_2/Xcode_27.3_beta_2.xip"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "checksums": {
+          "sha1": "61179312c16a423b36a4e20b2b9ffbd4f562d153"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2174613438,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_27.3_beta_2/Xcode_27.3_beta_2.aea"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 16,
+      "month": 11,
+      "year": 2026
+    },
+    "releaseKind": {
+      "name": "beta",
+      "number": 2
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "26C5047b",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "24C5049b",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "24S5296b",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "24K5298b",
+          "number": "27.3"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "24N5298b",
+          "number": "27.3"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "26.6"
+      }
+    },
+    "version": {
+      "build": "27C5035i",
+      "number": "27.3"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "2100.1.1.101",
+          "number": "21.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.3.3.1.3",
+          "number": "6.3.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "checksums": {
+          "sha1": "02ce6fccf6c46c12cbef005fbd48f9eaf7489912"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2318258791,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_26.6/Xcode_26.6_Apple_silicon.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-26_6-release-notes"
+      }
+    ],
+    "name": "Xcode (Apple Silicon)",
+    "releaseDate": {
+      "day": 25,
+      "month": 6,
+      "year": 2026
+    },
+    "releaseKind": {
+      "name": "release"
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "25F70",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "23F81a",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "23T570",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "23L470",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "23O469",
+          "number": "26.5"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "26.2"
+      }
+    },
+    "version": {
+      "build": "17F113",
+      "number": "26.6"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "2100.1.1.101",
+          "number": "21.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.3.3.1.3",
+          "number": "6.3.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "architectures": [
+          "arm64",
+          "x86_64"
+        ],
+        "checksums": {
+          "sha1": "31f49573964bb9b13f1c5f4bad83a23e3be2a44e"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2965708631,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_26.6/Xcode_26.6_Universal.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-26_6-release-notes"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 25,
+      "month": 6,
+      "year": 2026
+    },
+    "releaseKind": {
+      "name": "release"
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "25F70",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "23F81a",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "23T570",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "23L470",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "23O469",
+          "number": "26.5"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "26.2"
+      }
+    },
+    "version": {
+      "build": "17F113",
+      "number": "26.6"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "2100.1.1.101",
+          "number": "21.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.3.3.1.3",
+          "number": "6.3.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "checksums": {
+          "sha1": "02ce6fccf6c46c12cbef005fbd48f9eaf7489912"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2318258791,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_26.6_Release_Candidate_2/Xcode_26.6_Release_Candidate_2_Apple_silicon.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-26_6-release-notes"
+      }
+    ],
+    "name": "Xcode (Apple Silicon)",
+    "releaseDate": {
+      "day": 18,
+      "month": 6,
+      "year": 2026
+    },
+    "releaseKind": {
+      "name": "rc",
+      "number": 2
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "25F70",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "23F81a",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "23T570",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "23L470",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "23O469",
+          "number": "26.5"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "26.2"
+      }
+    },
+    "version": {
+      "build": "17F113",
+      "number": "26.6"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "2100.1.1.101",
+          "number": "21.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.3.3.1.3",
+          "number": "6.3.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "architectures": [
+          "arm64",
+          "x86_64"
+        ],
+        "checksums": {
+          "sha1": "31f49573964bb9b13f1c5f4bad83a23e3be2a44e"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2965708631,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_26.6_Release_Candidate_2/Xcode_26.6_Release_Candidate_2_Universal.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-26_6-release-notes"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 18,
+      "month": 6,
+      "year": 2026
+    },
+    "releaseKind": {
+      "name": "rc",
+      "number": 2
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "25F70",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "23F81a",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "23T570",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "23L470",
+          "number": "26.5"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "23O469",
+          "number": "26.5"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "26.2"
+      }
+    },
+    "version": {
+      "build": "17F113",
+      "number": "26.6"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "1600.0.26.6",
+          "number": "16.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "6.0.3.1.10",
+          "number": "6.0.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "checksums": {
+          "sha1": "aa1a3f12d4217ab04ea4064f40e92399192e15f9"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 2969019672,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_16.2/Xcode_16.2.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-16_2-release-notes"
+      },
+      {
+        "checksums": {
+          "sha1": "6acc1d48e85b22042f85cf63ef0f1e0ea4fdadc2"
+        },
+        "kind": {
+          "name": "Simulator Runtime",
+          "platform": "iOS"
+        },
+        "url": "https://download.developer.apple.com/Developer_Tools/iOS_18.2_Simulator_Runtime/iOS_18.2_Simulator_Runtime.dmg"
+      },
+      {
+        "checksums": {
+          "sha1": "fd88f12032b943ad29c04d18766aebe8a9dc56d2"
+        },
+        "kind": {
+          "name": "Simulator Runtime",
+          "platform": "watchOS"
+        },
+        "url": "https://download.developer.apple.com/Developer_Tools/watchOS_11.2_Simulator_Runtime/watchOS_11.2_Simulator_Runtime.dmg"
+      },
+      {
+        "checksums": {
+          "sha1": "8f34361e276d7c89d11a510fc10e5c6069fbb4a9"
+        },
+        "kind": {
+          "name": "Simulator Runtime",
+          "platform": "tvOS"
+        },
+        "url": "https://download.developer.apple.com/Developer_Tools/tvOS_18.2_Simulator_Runtime/tvOS_18.2_Simulator_Runtime.dmg"
+      },
+      {
+        "checksums": {
+          "sha1": "5092ec8e37814e5e3963de26287711031384c83e"
+        },
+        "kind": {
+          "name": "Simulator Runtime",
+          "platform": "visionOS"
+        },
+        "url": "https://download.developer.apple.com/Developer_Tools/visionOS_2.2_Simulator_Runtime/visionOS_2.2_Simulator_Runtime.dmg"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 11,
+      "month": 12,
+      "year": 2024
+    },
+    "releaseKind": {
+      "name": "release"
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "24C94",
+          "number": "15.2"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "22C146",
+          "number": "18.2"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "22S97",
+          "number": "11.2"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "22K152",
+          "number": "18.2"
+        }
+      },
+      {
+        "platform": "visionOS",
+        "version": {
+          "build": "22N799",
+          "number": "2.2"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "14.5"
+      }
+    },
+    "version": {
+      "build": "16C5032a",
+      "number": "16.2"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "1200.0.32.2",
+          "number": "12.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "1200.0.29.2",
+          "number": "5.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "checksums": {
+          "sha1": "1b69c0f8e7b35c1456211143bbb06c671fcfaaec"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 11209653545,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_12/Xcode_12.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-12-release-notes/"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 17,
+      "month": 9,
+      "year": 2020
+    },
+    "releaseKind": {
+      "name": "gm"
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "19G68",
+          "number": "10.15.6"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "18A390",
+          "number": "14.0"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "18R382",
+          "number": "7.0"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "18J390",
+          "number": "14.0"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "10.15.4"
+      }
+    },
+    "version": {
+      "build": "12A7209",
+      "number": "12.0"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "1200.0.32.2",
+          "number": "12.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "1200.0.29.2",
+          "number": "5.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "checksums": {
+          "sha1": "1b69c0f8e7b35c1456211143bbb06c671fcfaaec"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 11209653545,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_12_GM_seed/Xcode_12_GM_seed.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-12-release-notes/"
+      }
+    ],
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 15,
+      "month": 9,
+      "year": 2020
+    },
+    "releaseKind": {
+      "name": "gmSeed",
+      "number": 1
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "19G68",
+          "number": "10.15.6"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "18A390",
+          "number": "14.0"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "18R382",
+          "number": "7.0"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "18J390",
+          "number": "14.0"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "10.15.4"
+      }
+    },
+    "version": {
+      "build": "12A7209",
+      "number": "12.0"
+    }
+  },
+  {
+    "compilers": [
+      {
+        "name": "clang",
+        "version": {
+          "build": "1200.0.22.19",
+          "number": "12.0.0"
+        }
+      },
+      {
+        "name": "swift",
+        "version": {
+          "build": "1200.0.16.13",
+          "number": "5.3"
+        }
+      }
+    ],
+    "links": [
+      {
+        "checksums": {
+          "sha1": "acf85719da17d4190f57cbf7c04653ade5bbeba5"
+        },
+        "kind": {
+          "name": "Xcode"
+        },
+        "sizeInBytes": 6146839721,
+        "url": "https://download.developer.apple.com/Developer_Tools/Xcode_12_for_macOS_Universal_Apps_beta/Xcode_12_for_macOS_Universal_Apps_beta.xip"
+      },
+      {
+        "kind": {
+          "name": "Release Notes"
+        },
+        "url": "https://developer.apple.com/documentation/xcode-release-notes/xcode-12-for-macos-universal-apps-beta-release-notes"
+      }
+    ],
+    "name": "Xcode (Universal)",
+    "releaseDate": {
+      "day": 22,
+      "month": 6,
+      "year": 2020
+    },
+    "releaseKind": {
+      "name": "beta",
+      "number": 1
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "20A5299v",
+          "number": "11.0"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "18A5301v",
+          "number": "14.0"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "10.15.4"
+      }
+    },
+    "version": {
+      "build": "12A8158a",
+      "number": "12.0"
+    }
+  },
+  {
+    "name": "Xcode",
+    "releaseDate": {
+      "day": 21,
+      "month": 8,
+      "year": 2017
+    },
+    "releaseKind": {
+      "name": "beta",
+      "number": 6
+    },
+    "sdks": [
+      {
+        "platform": "macOS",
+        "version": {
+          "build": "17A350a"
+        }
+      },
+      {
+        "platform": "iOS",
+        "version": {
+          "build": "15A5361a"
+        }
+      },
+      {
+        "platform": "watchOS",
+        "version": {
+          "build": "15R5363a"
+        }
+      },
+      {
+        "platform": "tvOS",
+        "version": {
+          "build": "15J5368a"
+        }
+      }
+    ],
+    "supportedOSRange": {
+      "minimum": {
+        "number": "10.12.6"
+      }
+    },
+    "version": {
+      "build": "9M214v",
+      "number": "9.0"
+    }
+  }
+]
