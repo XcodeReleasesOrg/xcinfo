@@ -64,7 +64,11 @@ extension String {
 }
 
 extension Core {
-    func installRuntimes(_ platforms: [SimulatorPlatform], for application: XcodeApplication, architecture: XcodeArchitecture?) async throws
+    func downloadRuntimes(
+        _ platforms: [SimulatorPlatform],
+        for application: XcodeApplication,
+        architecture: XcodeArchitecture?
+    ) async throws
         -> [SimulatorPlatform]
     {
         guard !platforms.isEmpty else { return [] }
@@ -82,6 +86,25 @@ extension Core {
             )
         }
         return failed
+    }
+
+    /// Downloads and installs simulator runtimes for an installed Xcode 26 or later and fails when one of them could not be installed.
+    public func installRuntimes(
+        _ platforms: [SimulatorPlatform],
+        for application: XcodeApplication,
+        architecture: XcodeArchitecture?
+    ) async throws {
+        guard application.xcode.supportsRuntimeDownloads else {
+            throw CoreError.runtimesNeedNewerXcode(application.xcode.displayName)
+        }
+        let failed = try await downloadRuntimes(platforms, for: application, architecture: architecture)
+        guard failed.isEmpty else {
+            throw CoreError.runtimesFailed(failed.map(\.rawValue))
+        }
+        logger
+            .success(
+                "Installed the \(platforms.map(\.rawValue).joined(separator: ", ")) simulator runtime for Xcode \(application.xcode.displayName)."
+            )
     }
 
     private func installRuntime(_ platform: SimulatorPlatform, xcodeURL: URL, architecture: XcodeArchitecture?) async throws -> Bool {

@@ -39,6 +39,7 @@ public enum TUICommand: Sendable, Equatable {
     case download(Xcode)
     case uninstall(XcodeApplication)
     case switchTo(XcodeApplication)
+    case runtimes(XcodeApplication, [SimulatorPlatform])
 }
 
 public struct TUIModel: Sendable, Equatable {
@@ -48,6 +49,7 @@ public struct TUIModel: Sendable, Equatable {
     public var dialog: TUIDialog?
     public var activity: TUIActivity?
     public var installSetup: TUIInstallSetup?
+    public var runtimeSetup: TUIRuntimeSetup?
 
     var isEditingText: Bool {
         if let dialog, case .text = dialog.question {
@@ -93,6 +95,18 @@ public struct TUIModel: Sendable, Equatable {
     }
 
     public mutating func handle(_ key: Key, pageSize: Int = 10) -> TUICommand? {
+        if var setup = runtimeSetup {
+            switch setup.handle(key) {
+            case let .start(platforms):
+                runtimeSetup = nil
+                return .runtimes(setup.application, platforms)
+            case .cancel:
+                runtimeSetup = nil
+            case nil:
+                runtimeSetup = setup
+            }
+            return nil
+        }
         if var setup = installSetup {
             switch setup.handle(key) {
             case let .start(options):
@@ -131,6 +145,8 @@ public struct TUIModel: Sendable, Equatable {
             return command(for: .uninstall)
         case .character("s"):
             return command(for: .switchTo)
+        case .character("t"):
+            return command(for: .runtimes)
         default:
             break
         }
@@ -143,6 +159,7 @@ public struct TUIModel: Sendable, Equatable {
         case download
         case uninstall
         case switchTo
+        case runtimes
     }
 
     private mutating func command(for action: Action) -> TUICommand? {
@@ -157,6 +174,12 @@ public struct TUIModel: Sendable, Equatable {
             return .uninstall(XcodeApplication(url: url, xcode: entry.xcode))
         case let (.switchTo, .installed(url)):
             return .switchTo(XcodeApplication(url: url, xcode: entry.xcode))
+        case let (.runtimes, .installed(url)) where entry.xcode.supportsRuntimeDownloads:
+            runtimeSetup = TUIRuntimeSetup(application: XcodeApplication(url: url, xcode: entry.xcode))
+        case (.runtimes, .installed):
+            status = "xcinfo installs simulator runtimes only for Xcode 26 or later."
+        case (.runtimes, _):
+            status = "Simulator runtimes can be added to installed versions."
         case (.switchTo, _):
             status = "Only installed versions can be switched to."
         case (.install, .installed):

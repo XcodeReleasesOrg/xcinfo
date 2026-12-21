@@ -77,7 +77,8 @@ private func perform(_ command: TUICommand, core: Core) async throws {
                 downloadOptions: .init(destination: downloadsDirectory, disableSleep: true),
                 extractionOptions: .init(destination: installOptions.folderURL),
                 skipSymlinkCreation: !installOptions.createsSymlink,
-                skipXcodeSelection: !installOptions.selectsXcode
+                skipXcodeSelection: !installOptions.selectsXcode,
+                runtimes: installOptions.runtimes
             ),
             updateVersionList: false
         )
@@ -89,6 +90,8 @@ private func perform(_ command: TUICommand, core: Core) async throws {
         )
     case let .switchTo(application):
         try await core.switchXcode(to: application, options: .init())
+    case let .runtimes(application, platforms):
+        try await core.installRuntimes(platforms, for: application, architecture: nil)
     case let .uninstall(application):
         try await core.uninstall(
             application.xcode.version.build?.lowercased() ?? application.xcode.displayVersion,

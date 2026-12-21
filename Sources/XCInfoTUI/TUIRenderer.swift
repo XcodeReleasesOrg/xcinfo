@@ -83,6 +83,8 @@ public struct TUIRenderer: Sendable {
         lines.append(style(help(for: model.selectedEntry).truncated(to: width).padded(to: width), .dim))
         if let dialog = model.dialog {
             overlay(box(dialog, width: width), on: &lines, height: height)
+        } else if let setup = model.runtimeSetup {
+            overlay(box(setup.lines(), width: width), on: &lines, height: height)
         } else if let setup = model.installSetup {
             overlay(
                 box(setup.lines(fieldWidth: max(10, min(56, width - 18))), width: width),
@@ -278,7 +280,7 @@ public struct TUIRenderer: Sendable {
         case .available:
             actions += ["i install", "d download"]
         case .installed:
-            actions += ["s switch", "d download", "u uninstall"]
+            actions += ["s switch", "t runtimes", "d download", "u uninstall"]
         case .notInstallable, .none:
             break
         }

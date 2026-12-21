@@ -158,7 +158,7 @@ public struct TUIApp: Sendable {
                         return
                     case .refresh:
                         model = await load(status: "Refreshed.", keepingSelection: model.selection)
-                    case .install, .download, .uninstall, .switchTo:
+                    case .install, .download, .uninstall, .switchTo, .runtimes:
                         let box = TUIQuestionBox(input: input)
                         let (cancelSignal, cancel) = AsyncStream.makeStream(of: Void.self)
                         questions = box
@@ -209,14 +209,16 @@ public struct TUIApp: Sendable {
 extension TUICommand {
     var steps: [String] {
         switch self {
-        case .install:
-            ["Identify", "Sign in", "Download", "Verify", "Extract", "Set up"]
+        case let .install(_, options):
+            ["Identify", "Sign in", "Download", "Verify", "Extract", "Set up"] + (options.runtimes.isEmpty ? [] : ["Runtimes"])
         case .download:
             ["Identify", "Sign in", "Download", "Verify"]
         case .uninstall:
             ["Uninstall"]
         case .switchTo:
             ["Switch"]
+        case .runtimes:
+            ["Runtimes"]
         case .quit, .refresh:
             []
         }
@@ -232,6 +234,8 @@ extension TUICommand {
             "Uninstalling Xcode \(application.xcode.displayName)"
         case let .switchTo(application):
             "Switching to Xcode \(application.xcode.displayName)"
+        case let .runtimes(application, _):
+            "Installing simulator runtimes for Xcode \(application.xcode.displayName)"
         case .quit, .refresh:
             ""
         }

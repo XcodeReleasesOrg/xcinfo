@@ -751,7 +751,7 @@ extension Core {
             throw error
         }
 
-        _ = try await installRuntimes(options.runtimes, for: xcode, architecture: options.downloadOptions.architecture)
+        _ = try await downloadRuntimes(options.runtimes, for: xcode, architecture: options.downloadOptions.architecture)
     }
 
     private func checkRuntimeSupport(of xcode: Xcode, runtimes: [SimulatorPlatform]) throws {
@@ -780,15 +780,7 @@ extension Core {
         } else {
             selected = xcodes[0]
         }
-        try checkRuntimeSupport(of: selected.xcode, runtimes: platforms)
-        let failed = try await installRuntimes(platforms, for: selected, architecture: architecture)
-        guard failed.isEmpty else {
-            throw CoreError.runtimesFailed(failed.map(\.rawValue))
-        }
-        logger
-            .success(
-                "Installed the \(platforms.map(\.rawValue).joined(separator: ", ")) simulator runtime for Xcode \(selected.xcode.displayName)."
-            )
+        try await installRuntimes(platforms, for: selected, architecture: architecture)
         return selected
     }
 

@@ -68,7 +68,8 @@ public struct TUIActivity: Sendable, Equatable {
         "Downloading": "Download",
         "Verifying": "Verify",
         "Extracting": "Extract",
-        "Installing": "Set up"
+        "Installing": "Set up",
+        "Simulator runtimes": "Runtimes"
     ]
 
     mutating func begin(_ section: String) {
