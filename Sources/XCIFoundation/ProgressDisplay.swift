@@ -29,7 +29,7 @@ public struct ProgressDisplay: Sendable {
             let bar = fullChars + partChars[partWidth] + emptyChars
             return "[\(bar.cyan)] \(ratio.formatted(.percent.precision(.fractionLength(1)).locale(Locale(identifier: "en_US"))))"
         } else {
-            return "[\(fullChars)] 100.0%"
+            return "[\(fullChars.cyan)] 100.0%"
         }
     }
 }
