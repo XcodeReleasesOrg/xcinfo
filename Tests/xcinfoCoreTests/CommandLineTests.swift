@@ -14,7 +14,20 @@ struct CommandLineTests {
     func `subcommands are registered`() {
         let names = XCInfo.configuration.subcommands.map { $0._commandName }
 
-        #expect(names == ["cleanup", "download", "extract", "info", "install", "installed", "list", "signin", "switch", "tui", "uninstall"])
+        #expect(names == [
+            "cleanup",
+            "download",
+            "extract",
+            "info",
+            "install",
+            "installed",
+            "list",
+            "runtimes",
+            "signin",
+            "switch",
+            "tui",
+            "uninstall"
+        ])
         #expect(XCInfo.configuration.commandName == "xcinfo")
     }
 
@@ -172,7 +185,38 @@ struct CommandLineTests {
         #expect(!options.shouldPreserveArchive)
         #expect(!options.skipSymlinkCreation)
         #expect(!options.skipXcodeSelection)
+        #expect(options.runtimes.isEmpty)
         #expect(install.listOptions.updateList)
+    }
+
+    @Test(arguments: [
+        (["install", "27.3", "--runtimes", "ios,watchos"], [SimulatorPlatform.iOS, .watchOS]),
+        (["install", "27.3", "--runtimes", "all"], SimulatorPlatform.allCases)
+    ])
+    func `install takes the simulator runtimes`(arguments: [String], expected: [SimulatorPlatform]) throws {
+        #expect(try parse(XCInfo.Install.self, arguments).installationOptions.runtimes == expected)
+    }
+
+    @Test
+    func `unknown simulator runtimes are rejected`() {
+        #expect(throws: (any Error).self) {
+            try parse(XCInfo.Install.self, ["install", "27.3", "--runtimes", "android"])
+        }
+        #expect(throws: (any Error).self) {
+            try parse(XCInfo.Runtimes.self, ["runtimes", "27.3", "macos"])
+        }
+    }
+
+    @Test
+    func `runtimes takes an installed version, the platforms and a variant`() throws {
+        let runtimes = try parse(XCInfo.Runtimes.self, ["runtimes", "27.3", "ios,tvos", "--universal"])
+
+        #expect(runtimes.xcodeVersion == "27.3")
+        #expect(runtimes.platforms == [.iOS, .tvOS])
+        #expect(runtimes.prefersUniversal)
+        #expect(throws: (any Error).self) {
+            try parse(XCInfo.Runtimes.self, ["runtimes", "27.3", "ios", "--universal", "--apple-silicon"])
+        }
     }
 
     @Test

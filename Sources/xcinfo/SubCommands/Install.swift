@@ -35,7 +35,8 @@ extension XCInfo {
                         extractionOptions: installationOptions.extractionOptions.options,
                         skipSymlinkCreation: installationOptions.skipSymlinkCreation,
                         skipXcodeSelection: installationOptions.skipXcodeSelection,
-                        shouldPreserveArchive: installationOptions.shouldPreserveArchive
+                        shouldPreserveArchive: installationOptions.shouldPreserveArchive,
+                        runtimes: installationOptions.runtimes
                     ),
                     updateVersionList: listOptions.updateList
                 )

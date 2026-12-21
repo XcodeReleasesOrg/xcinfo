@@ -81,6 +81,7 @@ Lists the Xcode applications Spotlight or LaunchServices finds on this Mac, with
 4. With administrator rights (`sudo`): enables developer mode, accepts the license, installs the additional components
 5. Points `/Applications/Xcode.app` to the new Xcode (`--no-symlink` skips this) and selects it with `xcode-select` (`--no-xcode-select` skips this)
 6. Shows the new Xcode in the Finder
+7. With `--runtimes ios,watchos` (or `all`), downloads and installs those simulator runtimes with the new Xcode's `xcodebuild -downloadPlatform` (see [runtimes](#runtimes))
 
 A downloaded archive is deleted after the extraction; `--preserve-archive` keeps it. An archive given with `--archive-path` is always kept. `--archive-path <file>` installs from an archive you already have, with or without a version.
 
@@ -89,6 +90,14 @@ If the setup after the extraction does not finish, xcinfo says where the extract
 ### extract
 
 `xcinfo extract <archive>` only extracts a `.xip` or `.aea` into `/Applications` (`-i` for another folder), without download, checks or setup.
+
+### runtimes
+
+`xcinfo runtimes 27.3 ios,tvos` downloads and installs simulator runtimes for an installed Xcode 26 or later with that Xcode's `xcodebuild -downloadPlatform`: `ios`, `watchos`, `tvos`, `visionos`, comma-separated, or `all`. `install --runtimes` does the same right after the installation. `xcodebuild` downloads the runtimes from Apple itself, so xcinfo does not sign in for them; progress shows as one line per runtime, `-v` shows `xcodebuild`'s other output.
+
+- `xcodebuild` takes the runtime variant that fits this Mac. `--universal` or `--apple-silicon` asks for the universal or the arm64 variant (with `install`, they also choose the Xcode download).
+- For Xcode before 26, `--runtimes` stops before the download with exit code 64; install the runtimes in Xcode's Settings > Components instead.
+- With `install`, a runtime that fails is a warning with the command to try again; Xcode stays installed and the exit code is 0. `xcinfo runtimes` exits with code 5 when a runtime fails.
 
 ### switch
 
@@ -216,7 +225,7 @@ The `"xcode"` objects use the format of the [xcodereleases.com API v1](https://x
 | 1 | Unexpected error |
 | 3 | Version not found |
 | 4 | Sign-in failed |
-| 5 | Download failed, or the archive's size or checksum does not match |
+| 5 | Download failed, the archive's size or checksum does not match, or `xcinfo runtimes` could not install a runtime |
 | 6 | Extraction failed |
 | 7 | Installation failed |
 | 8 | Uninstallation failed |

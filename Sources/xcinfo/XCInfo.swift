@@ -17,7 +17,7 @@ struct XCInfo: AsyncParsableCommand {
         abstract: "Lists, installs and removes Xcode versions using xcodereleases.com.",
         discussion: """
         Exit codes: 0 success, 1 unexpected error, 3 version not found, 4 sign-in failed, \
-        5 download failed or archive mismatch, 6 extraction failed, 7 installation failed, 8 uninstallation failed, \
+        5 download failed, archive mismatch or runtime failed, 6 extraction failed, 7 installation failed, 8 uninstallation failed, \
         9 xcodereleases.com or cache unavailable, 10 an answer was needed with --non-interactive or after the input ended, \
         130 stopped with Ctrl-C (143 with SIGTERM; a paused download resumes on the next run). Invalid arguments exit with 64.
         """,
@@ -30,6 +30,7 @@ struct XCInfo: AsyncParsableCommand {
             Install.self,
             Installed.self,
             List.self,
+            Runtimes.self,
             SignIn.self,
             Switch.self,
             Tui.self,
@@ -148,13 +149,13 @@ struct DownloadOptions: ParsableArguments {
 
     @Flag(
         name: .customLong("apple-silicon"),
-        help: "When a version has separate downloads, take the Apple silicon one. The default follows this Mac."
+        help: "When a version has separate downloads, take the Apple silicon one. The default follows this Mac. With --runtimes, also the arm64 runtime variant."
     )
     var prefersAppleSilicon: Bool = false
 
     @Flag(
         name: .customLong("universal"),
-        help: "When a version has separate downloads, take the Universal one (Apple silicon and Intel)."
+        help: "When a version has separate downloads, take the Universal one (Apple silicon and Intel). With --runtimes, also the universal runtime variant."
     )
     var prefersUniversal: Bool = false
 
@@ -241,6 +242,13 @@ struct InstallationOptions: ParsableArguments {
     )
     var skipXcodeSelection: Bool = false
 
+    @Option(
+        name: .customLong("runtimes"),
+        help: "After the installation, download and install these simulator runtimes with xcodebuild (Xcode 26 or later): ios, watchos, tvos, visionos, comma-separated, or all.",
+        transform: SimulatorPlatform.list
+    )
+    var runtimes: [SimulatorPlatform] = []
+
     mutating func validate() throws {
         if xcodeVersion == nil, archiveFile == nil {
             throw ValidationError("Missing expected argument '<xcode-version>'. Give an Xcode version, or an archive with --archive-path.")
@@ -249,6 +257,17 @@ struct InstallationOptions: ParsableArguments {
 }
 
 extension ArchiveFormat: ExpressibleByArgument {}
+
+extension SimulatorPlatform {
+    static func list(_ argument: String) throws -> [SimulatorPlatform] {
+        guard let platforms = [SimulatorPlatform](argument: argument) else {
+            throw ValidationError(
+                "Unknown simulator runtime '\(argument)'. Use ios, watchos, tvos, visionos, a comma-separated list of them, or all."
+            )
+        }
+        return platforms
+    }
+}
 
 extension URL: @retroactive ExpressibleByArgument {
     public init?(argument: String) {
