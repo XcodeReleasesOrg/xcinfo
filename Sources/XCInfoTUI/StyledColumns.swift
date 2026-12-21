@@ -41,6 +41,11 @@ extension String {
                         end = self.index(after: end)
                     }
                     end = end < endIndex ? self.index(after: end) : end
+                } else if end < endIndex, self[end] == "]" {
+                    while end < endIndex, self[end] != "\u{07}", !(self[end] == "\\" && self[self.index(before: end)] == "\u{1B}") {
+                        end = self.index(after: end)
+                    }
+                    end = end < endIndex ? self.index(after: end) : end
                 }
                 tokens.append(.escape(String(self[index ..< end])))
                 index = end

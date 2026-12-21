@@ -71,7 +71,7 @@ public enum Release: Hashable, Sendable {
         }
     }
 
-    var displaySuffix: String? {
+    public var displaySuffix: String? {
         switch self {
         case .gm: "GM"
         case let .gmSeed(number): "GM Seed \(number)"

@@ -170,6 +170,6 @@ public struct TerminalRenderer: Sendable {
 
 public extension String {
     var unstyled: String {
-        replacingOccurrences(of: "\u{1B}\\[[0-9;]*m", with: "", options: .regularExpression)
+        replacingOccurrences(of: "\u{1B}\\[[0-9;]*m|\u{1B}\\]8;[^\u{1B}\u{07}]*(\u{1B}\\\\|\u{07})", with: "", options: .regularExpression)
     }
 }

@@ -17,6 +17,10 @@ public struct ProgressDisplay: Sendable {
     }
 
     public var representation: String {
+        "[\(bar.cyan)] \(percentage)"
+    }
+
+    public var bar: String {
         let progress = min(1, max(0, ratio))
         let widthPercentage = progress * Double(width)
         let fullCharWidth = widthPercentage.rounded(.down)
@@ -24,12 +28,13 @@ public struct ProgressDisplay: Sendable {
 
         let partWidth = Int(partCharWidth * Double(partChars.count))
         let fullChars = String(repeating: "█", count: Int(fullCharWidth))
-        if fullCharWidth < Double(width) {
-            let emptyChars = String(repeating: " ", count: Int(Double(width) - fullCharWidth - 1))
-            let bar = fullChars + partChars[partWidth] + emptyChars
-            return "[\(bar.cyan)] \(ratio.formatted(.percent.precision(.fractionLength(1)).locale(Locale(identifier: "en_US"))))"
-        } else {
-            return "[\(fullChars.cyan)] 100.0%"
-        }
+        guard fullCharWidth < Double(width) else { return fullChars }
+        return fullChars + partChars[partWidth] + String(repeating: " ", count: Int(Double(width) - fullCharWidth - 1))
+    }
+
+    public var percentage: String {
+        let filled = (min(1, max(0, ratio)) * Double(width)).rounded(.down)
+        guard filled < Double(width) else { return "100.0%" }
+        return ratio.formatted(.percent.precision(.fractionLength(1)).locale(Locale(identifier: "en_US")))
     }
 }

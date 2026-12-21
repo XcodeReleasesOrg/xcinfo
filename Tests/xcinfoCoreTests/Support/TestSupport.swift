@@ -115,7 +115,11 @@ final class LogRecorder: Sendable {
 
 extension String {
     var strippingANSI: String {
-        replacingOccurrences(of: "\u{1B}\\[[0-9;]*[A-Za-z]", with: "", options: .regularExpression)
+        replacingOccurrences(
+            of: "\u{1B}\\[[0-9;]*[A-Za-z]|\u{1B}\\]8;[^\u{1B}\u{07}]*(\u{1B}\\\\|\u{07})",
+            with: "",
+            options: .regularExpression
+        )
     }
 }
 
