@@ -30,6 +30,8 @@ public enum CoreError: LocalizedError, Sendable {
     case destinationExists(URL, reason: String)
     case archiveFormatNotOffered(ArchiveFormat, offered: [String])
     case unknownArchiveVersion(String?)
+    case runtimesNeedNewerXcode(String)
+    case runtimesFailed([String])
 
     public var errorDescription: String? {
         switch self {
@@ -65,6 +67,10 @@ public enum CoreError: LocalizedError, Sendable {
             version.map { "No installed Xcode matches '\($0)'. Run xcinfo installed to see the installed versions." } ?? "No installed Xcode was found."
         case .versionRequired:
             "Give an Xcode version, or an archive with --archive-path."
+        case let .runtimesNeedNewerXcode(name):
+            "xcinfo installs simulator runtimes only for Xcode 26 or later, and Xcode \(name) is older. Install them in Xcode's Settings > Components instead."
+        case let .runtimesFailed(platforms):
+            "The \(platforms.joined(separator: ", ")) simulator runtime could not be installed."
         case let .unknownArchiveVersion(build):
             "The archive contains \(build.map { "Xcode build \($0)" } ?? "no readable Xcode version"), which xcodereleases.com does not list. Run install again with the version."
         case let .checksumMismatch(file, expected, actual):
@@ -143,7 +149,8 @@ public struct Core: Sendable {
             extractionOptions: Core.ExtractionOptions,
             skipSymlinkCreation: Bool = false,
             skipXcodeSelection: Bool = false,
-            shouldPreserveArchive: Bool = false
+            shouldPreserveArchive: Bool = false,
+            runtimes: [SimulatorPlatform] = []
         ) {
             self.version = version
             self.archiveFile = archiveFile
@@ -152,6 +159,7 @@ public struct Core: Sendable {
             self.skipSymlinkCreation = skipSymlinkCreation
             self.skipXcodeSelection = skipXcodeSelection
             self.shouldPreserveArchive = shouldPreserveArchive
+            self.runtimes = runtimes
         }
 
         public var version: XcodeVersion?
@@ -161,15 +169,16 @@ public struct Core: Sendable {
         public var skipSymlinkCreation = false
         public var skipXcodeSelection = false
         public var shouldPreserveArchive = true
+        public var runtimes: [SimulatorPlatform] = []
     }
 
-    @Dependency(\.logger) private var logger
+    @Dependency(\.logger) var logger
     @Dependency(\.xcodeReleases) private var xcodeReleases
     @Dependency(\.credentials) private var credentials
     @Dependency(\.authentication) private var authentication
     @Dependency(\.downloads) private var downloads
     @Dependency(\.extraction) private var extraction
-    @Dependency(\.processes) private var processes
+    @Dependency(\.processes) var processes
     @Dependency(\.prompt) private var prompt
     @Dependency(\.fileSystem) private var fileSystem
     @Dependency(\.workspace) private var workspace
@@ -210,7 +219,8 @@ public struct Core: Sendable {
         version: XcodeVersion,
         options: DownloadOptions,
         updateVersionList: Bool,
-        question: String
+        question: String,
+        runtimes: [SimulatorPlatform] = []
     ) async throws -> (Xcode, URL) {
         let xcode = try await identifyVersion(
             version,
@@ -218,6 +228,7 @@ public struct Core: Sendable {
             question: question,
             variant: .automatic(options.architecture)
         )
+        try checkRuntimeSupport(of: xcode, runtimes: runtimes)
 
         guard let listed = xcode.download?.url else {
             throw CoreError.invalidDownloadURL
@@ -431,6 +442,7 @@ public struct Core: Sendable {
                 question: "Please choose the version to install:",
                 variant: .automatic(options.downloadOptions.architecture)
             )
+            try checkRuntimeSupport(of: xcode, runtimes: options.runtimes)
             if options.downloadOptions.verifiesChecksum, let mismatch = try await checksumMismatch(of: url, xcode: xcode) {
                 logger.warn(mismatch.localizedDescription)
                 guard try await prompt.agree("Install from this archive anyway?") else {
@@ -443,7 +455,8 @@ public struct Core: Sendable {
                 version: version,
                 options: options.downloadOptions,
                 updateVersionList: updateVersionList,
-                question: "Please choose the version to install:"
+                question: "Please choose the version to install:",
+                runtimes: options.runtimes
             )
         }
 
@@ -487,6 +500,12 @@ public struct Core: Sendable {
             throw CoreError.unknownArchiveVersion(build)
         }
         logger.log("The archive contains Xcode \(xcode.displayName).")
+        do {
+            try checkRuntimeSupport(of: xcode, runtimes: options.runtimes)
+        } catch {
+            try? FileManager.default.removeItem(at: extracted)
+            throw error
+        }
         if options.downloadOptions.verifiesChecksum, let mismatch = try await checksumMismatch(of: archive, xcode: xcode) {
             logger.warn(mismatch.localizedDescription)
             guard try await prompt.agree("Install from this archive anyway?") else {
@@ -731,6 +750,46 @@ extension Core {
                 )
             throw error
         }
+
+        _ = try await installRuntimes(options.runtimes, for: xcode, architecture: options.downloadOptions.architecture)
+    }
+
+    private func checkRuntimeSupport(of xcode: Xcode, runtimes: [SimulatorPlatform]) throws {
+        guard !runtimes.isEmpty, !xcode.supportsRuntimeDownloads else { return }
+        throw CoreError.runtimesNeedNewerXcode(xcode.displayName)
+    }
+
+    /// Downloads and installs simulator runtimes for an installed Xcode 26 or later with `xcodebuild -downloadPlatform`.
+    @discardableResult
+    public func installRuntimes(
+        _ platforms: [SimulatorPlatform],
+        forInstalled version: String?,
+        architecture: XcodeArchitecture?,
+        updateVersionList: Bool
+    ) async throws -> XcodeApplication {
+        let knownVersions = try await list(shouldUpdate: updateVersionList)
+        let xcodes = try await findInstalledXcodes(for: version, knownVersions: knownVersions).sortedNewestFirst()
+        guard !xcodes.isEmpty else {
+            throw CoreError.noInstalledXcode(version)
+        }
+        let selected: XcodeApplication
+        if xcodes.count > 1 {
+            let width = xcodes.map(\.xcode.displayName.count).max() ?? 0
+            let choices = xcodes.map { "\($0.xcode.displayName.paddedWithSpaces(to: width)) – \($0.url.path)" }
+            selected = try await xcodes[prompt.choose("Please choose the Xcode to install simulator runtimes for: ", choices)]
+        } else {
+            selected = xcodes[0]
+        }
+        try checkRuntimeSupport(of: selected.xcode, runtimes: platforms)
+        let failed = try await installRuntimes(platforms, for: selected, architecture: architecture)
+        guard failed.isEmpty else {
+            throw CoreError.runtimesFailed(failed.map(\.rawValue))
+        }
+        logger
+            .success(
+                "Installed the \(platforms.map(\.rawValue).joined(separator: ", ")) simulator runtime for Xcode \(selected.xcode.displayName)."
+            )
+        return selected
     }
 
     private func setUp(_ xcode: XcodeApplication, options: InstallationOptions) async throws {

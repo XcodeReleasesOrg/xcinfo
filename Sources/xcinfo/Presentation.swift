@@ -18,11 +18,11 @@ extension Error {
             switch error {
             case .versionNotFound, .invalidDownloadURL, .unknownArchiveVersion, .noInstalledXcode:
                 3
-            case .versionRequired:
+            case .versionRequired, .runtimesNeedNewerXcode:
                 64
             case .authenticationFailed, .signInFailed:
                 4
-            case .downloadFailed, .checksumMismatch, .sizeMismatch, .archiveFormatNotOffered, .destinationExists:
+            case .downloadFailed, .checksumMismatch, .sizeMismatch, .archiveFormatNotOffered, .destinationExists, .runtimesFailed:
                 5
             case .extractionFailed, .unsupportedFile, .invalidExtractionOutputURL:
                 6
