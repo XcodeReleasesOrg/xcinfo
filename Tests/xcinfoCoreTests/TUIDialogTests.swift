@@ -98,7 +98,7 @@ struct TUIDialogTests {
         #expect(lines.allSatisfy { $0.count == 80 })
         #expect(lines.contains { $0.contains("Move Xcode 16.0 at /Applications/Xcode.app to the Trash?") })
         #expect(lines.contains { $0.contains("[ Yes ]   No") })
-        #expect(lines.contains { $0.contains("┌") } && lines.contains { $0.contains("┘") })
+        #expect(lines.contains { $0.contains("╭") } && lines.contains { $0.contains("╯") })
     }
 
     @Test

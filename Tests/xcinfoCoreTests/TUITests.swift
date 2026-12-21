@@ -203,10 +203,10 @@ struct TUIRendererTests {
         let lines = renderer.render(model, width: 80, height: 12)
 
         #expect(lines[0].hasPrefix(" xcinfo — Xcode versions"))
-        #expect(lines[1].hasPrefix("Installed (1)"))
-        #expect(lines[2].hasPrefix("› 16.0 (16A1)"))
-        #expect(lines[3].hasPrefix("Available (30)"))
-        #expect(lines[4].hasPrefix("  1.0 (1A1)"))
+        #expect(lines[1].hasPrefix("── Installed (1) ──"))
+        #expect(lines[2].hasPrefix("› ● 16.0 (16A1)"))
+        #expect(lines[3].hasPrefix("── Available (30) ──"))
+        #expect(lines[4].hasPrefix("  ○ 1.0 (1A1)"))
         #expect(lines.last?.hasPrefix(" ↑↓ move   s switch   t runtimes   d download   u uninstall   r refresh   q quit") == true)
     }
 
@@ -217,8 +217,8 @@ struct TUIRendererTests {
 
         let lines = renderer.render(model, width: 80, height: 12)
 
-        #expect(lines.contains { $0.hasPrefix("› 25.0 (25A1)") })
-        #expect(!lines.contains { $0.hasPrefix("Installed") })
+        #expect(lines.contains { $0.hasPrefix("› ○ 25.0 (25A1)") })
+        #expect(!lines.contains { $0.hasPrefix("── Installed") })
     }
 
     @Test
@@ -272,8 +272,104 @@ struct TUIRendererTests {
     func `colors mark the selection`() {
         let lines = TUIRenderer(usesColors: true).render(model, width: 80, height: 10)
 
-        #expect(lines[2].hasPrefix("\u{1B}[7m› 16.0 (16A1)"))
-        #expect(lines[0].hasPrefix("\u{1B}[1;36m"))
+        #expect(lines[2].hasPrefix("\u{1B}[36;48;5;237m▌\u{1B}[0m"))
+        #expect(lines[2].strippingANSI.hasPrefix("▌ ● 16.0 (16A1)"))
+        #expect(lines[0].hasPrefix("\u{1B}[1;97;48;5;30m xcinfo"))
+    }
+
+    @Test
+    func `the header shows the counts and the active xcode while there is room`() {
+        var model = model
+        model.activeXcode = URL(fileURLWithPath: "/Applications/Xcode.app")
+
+        #expect(renderer.render(model, width: 100, height: 10)[0]
+            .hasSuffix("1 installed · 30 available · ★ Xcode 16.0 (16A1) "))
+        #expect(renderer.render(model, width: 60, height: 10)[0].hasSuffix("versions         1 installed · 30 available "))
+        #expect(renderer.render(model, width: 40, height: 10)[0] == " xcinfo — Xcode versions".padded(to: 40))
+    }
+
+    @Test
+    func `the active xcode is starred in the list and the details`() {
+        var model = model
+        model.activeXcode = URL(fileURLWithPath: "/Applications/Xcode.app")
+
+        let lines = renderer.render(model, width: 120, height: 20)
+
+        #expect(lines[2].hasPrefix("› ● 16.0 (16A1) ★ "))
+        #expect(lines[1].contains("│ 16.0 (16A1)  ★ active"))
+    }
+
+    @Test(arguments: [(80, "  2026-03-24   2.07 GB "), (60, "  2026-03-24 "), (40, nil)])
+    func `rows show the release date and size while there is room`(width: Int, suffix: String?) throws {
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2_026, month: 3, day: 24)))
+        let model = TUIModel(sections: [TUISection(title: "Available", entries: [
+            TUIEntry(kind: .available, xcode: .fixture("26.4", build: "26C1", date: date, size: 2_072_504_600))
+        ])])
+
+        let row = renderer.render(model, width: width, height: 8)[2]
+
+        #expect(row.hasPrefix("› ○ 26.4 (26C1)"))
+        #expect(suffix.map { row.hasSuffix($0) } ?? !row.contains("2026"))
+        #expect(row.count == width)
+    }
+
+    @Test(arguments: [(Release.beta(2), "33"), (.rc(1), "35"), (.gm, "32")])
+    func `release tags are colored by kind`(release: Release, code: String) throws {
+        let xcode = Xcode.fixture("27.3", build: "27D1", release: release)
+        let model = TUIModel(sections: [TUISection(title: "Available", entries: [TUIEntry(kind: .available, xcode: xcode)])])
+        let suffix = try #require(release.displaySuffix)
+
+        let row = TUIRenderer(usesColors: true).render(model, width: 80, height: 8)[2]
+
+        #expect(row.contains("\u{1B}[\(code);48;5;237m \(suffix)\u{1B}[0m"))
+    }
+
+    @Test
+    func `a scroll bar appears only when the list overflows`() {
+        let short = TUIModel(sections: [TUISection(title: "Available", entries: [
+            TUIEntry(kind: .available, xcode: .fixture("16.0", build: "16A1"))
+        ])])
+
+        #expect(!renderer.render(short, width: 80, height: 12).contains { $0.hasSuffix("┃") || $0.hasSuffix("╎") })
+
+        let lines = renderer.render(model, width: 80, height: 12).dropFirst().prefix(9)
+        #expect(lines.first?.hasSuffix("┃") == true)
+        #expect(lines.last?.hasSuffix("╎") == true)
+        #expect(lines.allSatisfy { $0.hasSuffix("┃") || $0.hasSuffix("╎") })
+    }
+
+    @Test
+    func `links are hyperlinks only with colors`() {
+        let url = "https://download.example.invalid/Xcode.xip"
+
+        let colored = TUIRenderer(usesColors: true).render(model, width: 140, height: 24)
+        let plain = renderer.render(model, width: 140, height: 24)
+
+        #expect(colored.contains { $0.contains("\u{1B}]8;;\(url)\u{1B}\\") })
+        #expect(colored.allSatisfy { $0.strippingANSI.count == 140 })
+        #expect(!plain.contains { $0.contains("\u{1B}") })
+        #expect(plain.contains { $0.contains("Download .xip: \(url)") })
+    }
+
+    @Test
+    func `a dialog dims everything behind its box`() {
+        var model = model
+        model.dialog = TUIDialog(.confirm(prompt: "Move Xcode 16.0 to the Trash?"))
+
+        let lines = TUIRenderer(usesColors: true).render(model, width: 80, height: 24)
+
+        #expect(lines[0].hasPrefix("\u{1B}[2m xcinfo"))
+        #expect(lines.contains { $0.contains("\u{1B}[36m╭") })
+        #expect(renderer.render(model, width: 80, height: 24).contains { $0.contains("╭") && !$0.contains("\u{1B}") })
+    }
+
+    @Test
+    func `the help shows keys as chips`() {
+        let entry = TUIEntry(kind: .notInstallable, xcode: .fixture("18.0", build: "18A1"))
+        let renderer = TUIRenderer(usesColors: true)
+
+        #expect(renderer.line(renderer.helpSpans(for: entry), width: 40)
+            .hasPrefix(" \u{1B}[1;36m↑↓\u{1B}[0m\u{1B}[2m move\u{1B}[0m   \u{1B}[1;36mr\u{1B}[0m"))
     }
 
     @Test

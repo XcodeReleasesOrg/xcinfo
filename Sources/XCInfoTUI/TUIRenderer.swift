@@ -20,6 +20,8 @@ public struct TUIRenderer: Sendable {
     public static let minimumWidth = 40
     public static let minimumHeight = 8
 
+    static let spinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+
     public func render(_ model: TUIModel, width: Int, height: Int) -> [String] {
         guard width >= Self.minimumWidth, height >= Self.minimumHeight else {
             let message = String("Terminal too small. Enlarge the window or press q to quit.".prefix(max(0, width)))
@@ -30,27 +32,19 @@ public struct TUIRenderer: Sendable {
         }
 
         let bodyHeight = height - 3
+        var lines = [header(model, width: width)]
         if let activity = model.activity {
-            var lines = [style(" xcinfo — Xcode versions".padded(to: width), .title)]
             let listWidth = width >= 90 ? max(28, width / 3) : 0
             let panelWidth = listWidth > 0 ? width - listWidth - 1 : width
             let panel = activityPanel(activity, width: panelWidth, height: bodyHeight)
             if listWidth > 0 {
-                let rows = listRows(model)
-                let selectedRow = rows.firstIndex { $0.entryIndex == model.selection } ?? 0
-                let offset = min(max(0, selectedRow - bodyHeight / 2), max(0, rows.count - bodyHeight))
-                let visibleRows = Array(rows.dropFirst(offset).prefix(bodyHeight))
-                for index in 0 ..< bodyHeight {
-                    let row = visibleRows.indices.contains(index) ? visibleRows[index] : nil
-                    let marker = row?.entryIndex == model.selection && row?.entryIndex != nil ? "› " : "  "
-                    let text = row.map { $0.entryIndex == nil ? $0.text : marker + $0.text } ?? ""
-                    lines.append(style(text.truncated(to: listWidth).padded(to: listWidth), .dim) + " " + panel[index])
-                }
+                let list = listLines(model, width: listWidth, height: bodyHeight, isDimmed: true)
+                lines += zip(list, panel).map { $0 + " " + $1 }
             } else {
                 lines += panel
             }
             lines.append((model.status ?? "").truncated(to: width).padded(to: width))
-            lines.append(style(activityHelp(activity).truncated(to: width).padded(to: width), .dim))
+            lines.append(line(activityHelp(activity), width: width))
             if let dialog = model.dialog {
                 overlay(box(dialog, width: width), on: &lines, height: height)
             }
@@ -59,28 +53,18 @@ public struct TUIRenderer: Sendable {
         let listWidth = width >= 90 ? max(32, width * 2 / 5) : width
         let detailWidth = width - listWidth - 3
 
-        let rows = listRows(model)
-        let selectedRow = rows.firstIndex { $0.entryIndex == model.selection } ?? 0
-        let offset = min(max(0, selectedRow - bodyHeight / 2), max(0, rows.count - bodyHeight))
-        let visibleRows = Array(rows.dropFirst(offset).prefix(bodyHeight))
-
-        let details = detailWidth > 0 ? detailLines(model.selectedEntry, width: detailWidth) : []
-
-        var lines = [style(" xcinfo — Xcode versions".padded(to: width), .title)]
+        let list = listLines(model, width: listWidth, height: bodyHeight, isDimmed: false)
+        let details = detailWidth > 0 ? detailSpans(model.selectedEntry, activeXcode: model.activeXcode, width: detailWidth) : []
         for index in 0 ..< bodyHeight {
-            let row = visibleRows.indices.contains(index) ? visibleRows[index] : nil
-            var line = row.map { render($0, selected: $0.entryIndex == model.selection, width: listWidth) } ?? String(
-                repeating: " ",
-                count: listWidth
-            )
+            var text = list[index]
             if detailWidth > 0 {
-                let detail = details.indices.contains(index) ? details[index] : ""
-                line += " │ " + detail.truncated(to: detailWidth).padded(to: detailWidth)
+                let detail = details.indices.contains(index) ? details[index] : []
+                text += paint(" │ ", .rule) + line(detail, width: detailWidth)
             }
-            lines.append(line)
+            lines.append(text)
         }
         lines.append((model.status ?? "").truncated(to: width).padded(to: width))
-        lines.append(style(help(for: model.selectedEntry).truncated(to: width).padded(to: width), .dim))
+        lines.append(line(helpSpans(for: model.selectedEntry), width: width))
         if let dialog = model.dialog {
             overlay(box(dialog, width: width), on: &lines, height: height)
         } else if let setup = model.runtimeSetup {
@@ -95,68 +79,96 @@ public struct TUIRenderer: Sendable {
         return lines
     }
 
+    func header(_ model: TUIModel, width: Int) -> String {
+        let title = [Span(" xcinfo", .headerTitle), Span(" — Xcode versions", .headerText)]
+        let count = { (name: String) in model.sections.first { $0.title == name }?.entries.count ?? 0 }
+        let counts = "\(count("Installed")) installed · \(count("Available")) available"
+        let active = model.activeXcode.flatMap { url in model.entries.first { $0.kind == .installed(url) } }
+        let candidates: [[Span]] = [
+            active
+                .map { [Span("\(counts) · ", .headerText), Span("★", .headerTitle), Span(" Xcode \($0.xcode.displayName) ", .headerText)] },
+            [Span("\(counts) ", .headerText)],
+            []
+        ].compactMap(\.self)
+        let titleWidth = title.plainText.count
+        let right = candidates.first { titleWidth + 2 + $0.plainText.count <= width } ?? []
+        let gap = max(0, width - titleWidth - right.plainText.count)
+        return line(title + [Span(String(repeating: " ", count: gap), .headerText)] + right, width: width, background: .header)
+    }
+
     func activityPanel(_ activity: TUIActivity, width: Int, height: Int) -> [String] {
         let inner = max(10, width - 4)
-        var progressContent: [(String, Style)] = []
+        var progressContent: [[Span]] = []
         if let progress = activity.progress {
             let barWidth = max(6, min(40, inner - 22))
             let display = ProgressDisplay(ratio: progress.fraction, width: barWidth)
-            progressContent = [("", .plain), ("\(progress.title) \(display.representation.unstyled)", .plain)]
+            progressContent = [
+                [],
+                [
+                    Span("\(progress.title) ", .strong),
+                    Span("["),
+                    Span(display.bar, .accent),
+                    Span("] "),
+                    Span(display.percentage, .strong)
+                ]
+            ]
             if let detail = progress.detail {
-                progressContent.append((detail, .dim))
+                progressContent.append([Span(detail.replacingOccurrences(of: ", ", with: " · "), .dim)])
             }
         }
-        var content: [(String, Style)] = if activity.steps.count + progressContent.count <= max(0, height - 2) {
+        let spinner = Self.spinnerFrames[activity.spinnerPhase % Self.spinnerFrames.count]
+        var content: [[Span]] = if activity.steps.count + progressContent.count <= max(0, height - 2) {
             activity.steps.map { step in
-                let (symbol, style): (String, Style) = switch step.state {
-                case .pending: ("·", .dim)
-                case .running: ("▸", .plain)
-                case .done: ("✓", .success)
-                case .failed: ("✗", .error)
+                switch step.state {
+                case .pending: [Span("· \(step.name)", .dim)]
+                case .running: [Span(spinner + " ", .accent), Span(step.name, .strong)]
+                case .done: [Span("✓ ", .success), Span(step.name)]
+                case .failed: [Span("✗ \(step.name)", .error)]
                 }
-                return ("\(symbol) \(step.name)", style)
             }
         } else if let current = activity.steps.firstIndex(where: { $0.state == .running || $0.state == .failed }) {
-            [("▸ \(activity.steps[current].name) (\(current + 1) of \(activity.steps.count))", .plain)]
+            [[
+                activity.steps[current].state == .running ? Span(spinner + " ", .accent) : Span("✗ ", .error),
+                Span(activity.steps[current].name, .strong),
+                Span(" (\(current + 1) of \(activity.steps.count))", .dim)
+            ]]
         } else {
             []
         }
         content += progressContent
         let fixed = content.count + 1
         let logHeight = max(0, height - 2 - fixed)
-        let log = Array(activity.lines.flatMap { line -> [(String, Style)] in
+        let log = Array(activity.lines.flatMap { line -> [[Span]] in
             let text = prefix(for: line.kind) + line.text
-            guard line.kind != .detail else { return [(text, style(for: line.kind))] }
-            return text.wrapped(to: inner, indent: prefix(for: line.kind).count).map { ($0, style(for: line.kind)) }
+            guard line.kind != .detail else { return [[Span(text, style(for: line.kind))]] }
+            return text.wrapped(to: inner, indent: prefix(for: line.kind).count).map { [Span($0, style(for: line.kind))] }
         }.suffix(logHeight))
         if !log.isEmpty {
-            content.append(("", .plain))
+            content.append([])
             content += log
         }
-        let title = " \(activity.title) "
-        let top = "┌" + title.truncated(to: inner + 2) + String(
-            repeating: "─",
-            count: max(0, inner + 2 - title.truncated(to: inner + 2).count)
-        ) + "┐"
+        let title = " \(activity.title) ".truncated(to: inner + 2)
+        let top = paint("╭", .border) + paint(title, .heading)
+            + paint(String(repeating: "─", count: max(0, inner + 2 - title.count)) + "╮", .border)
         var lines = [top]
         for index in 0 ..< max(0, height - 2) {
-            let (text, textStyle) = content.indices.contains(index) ? content[index] : ("", .plain)
-            lines.append("│ " + style(text.truncated(to: inner).padded(to: inner), textStyle) + " │")
+            let spans = content.indices.contains(index) ? content[index] : []
+            lines.append(paint("│", .border) + " " + line(spans, width: inner) + " " + paint("│", .border))
         }
-        lines.append("└" + String(repeating: "─", count: inner + 2) + "┘")
+        lines.append(paint("╰" + String(repeating: "─", count: inner + 2) + "╯", .border))
         return lines.map { line in
             line.unstyledWidth < width ? line + String(repeating: " ", count: width - line.unstyledWidth) : line
         }
     }
 
-    func activityHelp(_ activity: TUIActivity) -> String {
+    func activityHelp(_ activity: TUIActivity) -> [Span] {
         switch activity.state {
         case .running:
-            " Esc or Ctrl-C to stop"
+            [Span(" "), Span("Esc", .key), Span(" or ", .dim), Span("Ctrl-C", .key), Span(" to stop", .dim)]
         case .stopping:
-            " Stopping…"
+            [Span(" Stopping…", .dim)]
         case .finished:
-            " Return to go back to the list"
+            [Span(" "), Span("Return", .key), Span(" to go back to the list", .dim)]
         }
     }
 
@@ -191,138 +203,204 @@ public struct TUIRenderer: Sendable {
     func box(_ content: [String], width: Int) -> [String] {
         let innerWidth = max(20, min(width - 6, (content.map(\.count).max() ?? 0) + 2))
         let border = String(repeating: "─", count: innerWidth)
-        return ["┌" + border + "┐"]
-            + content.map { "│ " + $0.truncated(to: innerWidth - 2).padded(to: innerWidth - 2) + " │" }
-            + ["└" + border + "┘"]
+        return [paint("╭" + border + "╮", .border)]
+            + content.map { paint("│", .border) + " " + $0.truncated(to: innerWidth - 2).padded(to: innerWidth - 2) + " " + paint(
+                "│",
+                .border
+            ) }
+            + [paint("╰" + border + "╯", .border)]
     }
 
     private func overlay(_ box: [String], on lines: inout [String], height: Int) {
-        guard let boxWidth = box.first?.count, let width = lines.first.map({ $0.unstyledWidth }) else { return }
+        guard let boxWidth = box.first?.unstyledWidth, let width = lines.first.map({ $0.unstyledWidth }) else { return }
+        if usesColors {
+            lines = lines.map { paint($0.unstyled, .dim) }
+        }
         let top = max(1, (height - box.count) / 2)
         let left = max(0, (width - boxWidth) / 2)
         for (offset, row) in box.enumerated() where lines.indices.contains(top + offset) {
             let base = lines[top + offset]
-            lines[top + offset] = base.columns(before: left) + style(row, .dialog) + base.columns(from: left + boxWidth)
+            lines[top + offset] = base.columns(before: left) + row + base.columns(from: left + boxWidth)
         }
     }
 
-    struct Row: Equatable {
-        var text: String
-        var entryIndex: Int?
+    enum Row: Equatable {
+        case section(String, count: Int)
+        case entry(TUIEntry, index: Int)
+        case message(String)
     }
 
     func listRows(_ model: TUIModel) -> [Row] {
         var rows: [Row] = []
         var entryIndex = 0
         for section in model.sections {
-            rows.append(Row(text: "\(section.title) (\(section.entries.count))", entryIndex: nil))
+            rows.append(.section(section.title, count: section.entries.count))
             for entry in section.entries {
-                rows.append(Row(text: entry.title, entryIndex: entryIndex))
+                rows.append(.entry(entry, index: entryIndex))
                 entryIndex += 1
             }
         }
         if rows.isEmpty {
-            rows.append(Row(text: "No Xcode versions found.", entryIndex: nil))
+            rows.append(.message("No Xcode versions found."))
         }
         return rows
     }
 
-    private func render(_ row: Row, selected: Bool, width: Int) -> String {
-        guard row.entryIndex != nil else {
-            return style(row.text.truncated(to: width).padded(to: width), .heading)
+    func listLines(_ model: TUIModel, width: Int, height: Int, isDimmed: Bool) -> [String] {
+        let rows = listRows(model)
+        let selectedRow = rows.firstIndex { row in
+            guard case let .entry(_, index) = row else { return false }
+            return index == model.selection
+        } ?? 0
+        let offset = min(max(0, selectedRow - height / 2), max(0, rows.count - height))
+        let visibleRows = Array(rows.dropFirst(offset).prefix(height))
+        let overflows = rows.count > height
+        let rowWidth = overflows ? width - 1 : width
+        let thumbHeight = max(1, height * height / max(1, rows.count))
+        let thumbTop = overflows ? (height - thumbHeight) * offset / max(1, rows.count - height) : 0
+        return (0 ..< height).map { index in
+            var text = visibleRows.indices.contains(index)
+                ? render(visibleRows[index], selection: model.selection, activeXcode: model.activeXcode, width: rowWidth)
+                : String(repeating: " ", count: rowWidth)
+            if overflows {
+                text += (thumbTop ..< thumbTop + thumbHeight).contains(index) ? paint("┃", .accent) : paint("╎", .rule)
+            }
+            return isDimmed ? paint(text.unstyled, .dim) : text
         }
-        let text = ((selected ? "› " : "  ") + row.text).truncated(to: width).padded(to: width)
-        return selected ? style(text, .selected) : text
+    }
+
+    private func render(_ row: Row, selection: Int, activeXcode: URL?, width: Int) -> String {
+        switch row {
+        case let .section(title, count):
+            let label = [Span("── ", .rule), Span(title, .heading), Span(" (\(count)) ", .dim)]
+            let rule = String(repeating: "─", count: max(0, width - label.plainText.count))
+            return line(label + [Span(rule, .rule)], width: width)
+        case let .message(text):
+            return line([Span(text, .dim)], width: width)
+        case let .entry(entry, index):
+            let isSelected = index == selection
+            let background: Background? = isSelected ? .selection : nil
+            let marker = isSelected ? Span(usesColors ? "▌" : "›", .accent) : Span(" ")
+            let columns = entry.xcode.columns(width: width - 4)
+            let right = columns.isEmpty ? "" : columns.map { "  " + $0 }.joined() + " "
+            let name = entry.nameSpans(isActive: activeXcode.map { entry.kind == .installed($0) } ?? false)
+            return line([marker, Span(" "), entry.glyph, Span(" ")], width: 4, background: background)
+                + line(name, width: max(0, width - 4 - right.count), background: background)
+                + line([Span(right, .dim)], width: right.count, background: background)
+        }
     }
 
     func detailLines(_ entry: TUIEntry?, width: Int = .max) -> [String] {
+        detailSpans(entry, activeXcode: nil, width: width).map(\.plainText)
+    }
+
+    func detailSpans(_ entry: TUIEntry?, activeXcode: URL?, width: Int = .max) -> [[Span]] {
         guard let entry else { return [] }
         let xcode = entry.xcode
-        var lines = [entry.title, ""]
+        let isActive = activeXcode.map { entry.kind == .installed($0) } ?? false
+        var lines: [[Span]] = [[Span(entry.title, .heading)] + (isActive ? [Span("  ★ active", .star)] : []), []]
         let releaseDate = xcode.releasedAt
             .formatted(Date.FormatStyle().year().month(.wide).day().locale(Locale(identifier: "en_US_POSIX")))
-        lines.append("Released:  \(releaseDate)")
-        lines.append("Requires:  macOS \(xcode.requires)")
+        lines.append([Span("Released:  ", .label), Span(releaseDate, .value)])
+        lines.append([Span("Requires:  ", .label), Span("macOS \(xcode.requires)", .value)])
         switch entry.kind {
         case let .installed(url):
-            lines += "Installed: \(url.path)".pathWrapped(to: width, indent: 11)
+            let wrapped = "Installed: \(url.path)".pathWrapped(to: width, indent: 11)
+            lines += wrapped.map { [Span(String($0.prefix(11)), .label), Span(String($0.dropFirst(11)), .value)] }
         case .available:
-            lines.append("Status:    available")
+            lines.append([Span("Status:    ", .label), Span("available", .value)])
         case .notInstallable:
-            lines.append("Status:    not installable on this Mac")
+            lines.append([Span("Status:    ", .label), Span("not installable on this Mac", .error)])
         }
         if let sdks = xcode.sdks?.keyed(), !sdks.isEmpty {
-            lines += ["", "SDKs"]
-            lines += sdks.keys.sorted().map { "  \($0): \(sdks[$0]?.first?.build ?? "")" }
+            lines += [[], [Span("SDKs", .heading)]]
+            lines += sdks.keys.sorted().map { [Span("  \($0): ", .label), Span(sdks[$0]?.first?.build ?? "", .value)] }
         }
         if let compilers = xcode.compilers?.keyed(), !compilers.isEmpty {
-            lines += ["", "Compilers"]
-            lines += compilers.keys.sorted()
-                .map { "  \($0) \(compilers[$0]?.first?.number ?? ""): \(compilers[$0]?.first?.build ?? "")" }
-        }
-        let groups = xcode.downloadLinks.map { $0.detailRows.map { ($0.label, $0.value) } }
-            + [xcode.releaseNotes.map { [("Release notes", $0.url.absoluteString)] }].compactMap(\.self)
-        let links = Array(groups.map { group in
-            group.flatMap { label, value in
-                let inline = "  \(label): \(value)"
-                return inline.count <= width ? [inline] : ["  \(label):"] + "    \(value)".pathWrapped(to: width, indent: 4)
+            lines += [[], [Span("Compilers", .heading)]]
+            lines += compilers.keys.sorted().map {
+                [Span("  \($0) \(compilers[$0]?.first?.number ?? ""): ", .label), Span(compilers[$0]?.first?.build ?? "", .value)]
             }
-        }.joined(separator: [""]))
+        }
+        let groups = xcode.downloadLinks.map { link in
+            link.detailRows.map { row in (row.label, row.value, row.label == link.downloadLabel ? link.url : nil) }
+        } + [xcode.releaseNotes.map { [("Release notes", $0.url.absoluteString, Optional($0.url))] }].compactMap(\.self)
+        let links = Array(groups.map { group in
+            group.flatMap { label, value, url -> [[Span]] in
+                let style: Style = url == nil ? .value : .link
+                let inline = "  \(label): \(value)"
+                guard inline.count > width else { return [[Span("  \(label): ", .label), Span(value, style, link: url)]] }
+                return [[Span("  \(label):", .label)]] + "    \(value)".pathWrapped(to: width, indent: 4)
+                    .map { [Span(String($0.prefix(4))), Span(String($0.dropFirst(4)), style, link: url)] }
+            }
+        }.joined(separator: [[]]))
         if !links.isEmpty {
-            lines += ["", "Links"] + links
+            lines += [[], [Span("Links", .heading)]] + links
         }
         return lines
     }
 
-    func help(for entry: TUIEntry?) -> String {
-        var actions = ["↑↓ move"]
+    func helpItems(for entry: TUIEntry?) -> [(key: String, label: String)] {
+        var actions = [("↑↓", "move")]
         switch entry?.kind {
         case .available:
-            actions += ["i install", "d download"]
+            actions += [("i", "install"), ("d", "download")]
         case .installed:
-            actions += ["s switch", "t runtimes", "d download", "u uninstall"]
+            actions += [("s", "switch"), ("t", "runtimes"), ("d", "download"), ("u", "uninstall")]
         case .notInstallable, .none:
             break
         }
-        actions += ["r refresh", "q quit"]
-        return " " + actions.joined(separator: "   ")
+        return actions + [("r", "refresh"), ("q", "quit")]
     }
 
-    private enum Style {
-        case title
-        case heading
-        case selected
-        case dim
-        case dialog
-        case plain
-        case success
-        case warning
-        case error
+    func help(for entry: TUIEntry?) -> String {
+        helpSpans(for: entry).plainText
     }
 
-    private func style(_ text: String, _ style: Style) -> String {
-        guard usesColors else { return text }
-        let code = switch style {
-        case .title:
-            "1;36"
-        case .heading:
-            "1"
-        case .selected:
-            "7"
-        case .dim:
-            "2"
-        case .dialog:
-            "1"
-        case .plain:
-            "0"
-        case .success:
-            "32"
-        case .warning:
-            "33"
-        case .error:
-            "31"
+    func helpSpans(for entry: TUIEntry?) -> [Span] {
+        [Span(" ")] + helpItems(for: entry).enumerated().flatMap { index, item in
+            (index > 0 ? [Span("   ")] : []) + [Span(item.key, .key), Span(" " + item.label, .dim)]
         }
-        return "\u{1B}[\(code)m\(text)\u{1B}[0m"
+    }
+}
+
+extension TUIEntry {
+    var glyph: TUIRenderer.Span {
+        switch kind {
+        case .installed: TUIRenderer.Span("●", .installed)
+        case .available: TUIRenderer.Span("○", .accent)
+        case .notInstallable: TUIRenderer.Span("✕", .notInstallable)
+        }
+    }
+
+    func nameSpans(isActive: Bool) -> [TUIRenderer.Span] {
+        let release = xcode.release
+        let (versionStyle, tagStyle): (TUIRenderer.Style, TUIRenderer.Style) = switch release {
+        case .beta, .dp: (.dim, .betaTag)
+        case .rc, .gmSeed: (.plain, .candidateTag)
+        case .gm, .release: (.strong, .finalTag)
+        case .unknown: (.dim, .dim)
+        }
+        return [TUIRenderer.Span(xcode.version.number ?? "", versionStyle)]
+            + [release.displaySuffix.map { TUIRenderer.Span(" " + $0, tagStyle) }].compactMap(\.self)
+            + [TUIRenderer.Span(" (\(xcode.version.build ?? ""))", .dim)]
+            + [xcode.architecture.map { TUIRenderer.Span(" · \($0.label)", .dim) }].compactMap(\.self)
+            + (isActive ? [TUIRenderer.Span(" ★", .star)] : [])
+    }
+}
+
+extension Xcode {
+    var shortReleaseDate: String {
+        String(format: "%04d-%02d-%02d", releaseDate.year, releaseDate.month, releaseDate.day)
+    }
+
+    func columns(width: Int) -> [String] {
+        let size = download?.formattedSize ?? ""
+        return switch width {
+        case 57...: [shortReleaseDate, String(repeating: " ", count: max(0, 8 - size.count)) + size]
+        case 41...: [shortReleaseDate]
+        default: []
+        }
     }
 }
 
@@ -368,7 +446,7 @@ extension String {
     }
 
     var unstyledWidth: Int {
-        unstyled.count
+        unstyled.reduce(0) { $0 + $1.cellWidth }
     }
 
     func truncated(to width: Int) -> String {

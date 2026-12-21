@@ -94,16 +94,32 @@ struct TUIActivityTests {
         #expect(lines.count == height)
         #expect(lines.allSatisfy { $0.count == width }, "\(lines.map(\.count))")
         #expect(lines[0].hasPrefix(" xcinfo — Xcode versions"))
-        #expect(lines.contains { $0.contains("┌ Installing Xcode 16.0") })
+        #expect(lines.contains { $0.contains("╭ Installing Xcode 16.0") })
         if height >= 20 {
             #expect(lines.contains { $0.contains("✓ Identify") })
-            #expect(lines.contains { $0.contains("▸ Download") })
+            #expect(lines.contains { $0.contains("⠋ Download") })
             #expect(lines.contains { $0.contains("· Set up") })
         } else {
-            #expect(lines.contains { $0.contains("▸ Download (3 of 6)") })
+            #expect(lines.contains { $0.contains("⠋ Download (3 of 6)") })
         }
         #expect(lines.contains { $0.contains("Downloading [") && $0.contains("25.0%") })
         #expect(lines.last?.hasPrefix(" Esc or Ctrl-C to stop") == true)
+    }
+
+    @Test
+    func `the progress bar is colored and the running step spins`() {
+        var model = TUIModel(sections: [TUISection(title: "Available", entries: [])])
+        model.activity = runningDownload()
+        model.activity?.spinnerPhase = 11
+
+        let colored = TUIRenderer(usesColors: true).render(model, width: 80, height: 24)
+        let plain = TUIRenderer(usesColors: false).render(model, width: 80, height: 24)
+
+        #expect(colored.contains { $0.contains("\u{1B}[36m██████") })
+        #expect(colored.contains { $0.contains("\u{1B}[36m⠙ \u{1B}[0m\u{1B}[1mDownload") })
+        #expect(colored.allSatisfy { $0.unstyledWidth == 80 })
+        #expect(plain.contains { $0.contains("⠙ Download") })
+        #expect(plain.contains { $0.contains("1.5 GB of 2 GB remaining · 80 MB/s · about 19 sec left") })
     }
 
     @Test
@@ -116,7 +132,7 @@ struct TUIActivityTests {
 
         let lines = TUIRenderer(usesColors: false).render(model, width: 120, height: 30)
 
-        #expect(lines.contains { $0.hasPrefix("Available (1)") })
+        #expect(lines.contains { $0.hasPrefix("── Available (1) ──") })
         #expect(lines.contains { $0.contains("about 19 sec left") })
         #expect(lines.contains { $0.contains("⚠ watch out") })
     }

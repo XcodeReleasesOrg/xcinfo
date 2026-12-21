@@ -14,10 +14,10 @@ struct TUIOverlayTests {
         let renderer = TUIRenderer(usesColors: usesColors)
         let base = renderer.render(model, width: width, height: height).map(\.strippingANSI)
         let lines = renderer.render(overlaid, width: width, height: height).map(\.strippingANSI)
-        let top = try #require(lines.firstIndex { $0.contains("┌") })
-        let bottom = try #require(lines.firstIndex { $0.contains("└") })
-        let left = try #require(lines[top].firstIndex(of: "┌")).utf16Offset(in: lines[top])
-        let right = try #require(lines[top].firstIndex(of: "┐")).utf16Offset(in: lines[top]) + 1
+        let top = try #require(lines.firstIndex { $0.contains("╭") })
+        let bottom = try #require(lines.firstIndex { $0.contains("╰") })
+        let left = try #require(lines[top].firstIndex(of: "╭")).utf16Offset(in: lines[top])
+        let right = try #require(lines[top].firstIndex(of: "╮")).utf16Offset(in: lines[top]) + 1
 
         #expect(lines.count == height)
         for (index, line) in lines.enumerated() {
@@ -51,11 +51,22 @@ struct TUIOverlayTests {
     @Test(arguments: [
         ("abcdef", 2, "ab", "cdef"),
         ("a界b", 2, "a ", " b"),
-        ("\u{1B}[7mabcd\u{1B}[0m", 2, "\u{1B}[7mab\u{1B}[0m\u{1B}[0m", "\u{1B}[7mcd\u{1B}[0m")
+        ("\u{1B}[7mabcd\u{1B}[0m", 2, "\u{1B}[7mab\u{1B}[0m\u{1B}[0m", "\u{1B}[7mcd\u{1B}[0m"),
+        (
+            "\u{1B}]8;;https://x.invalid\u{1B}\\ab\u{1B}]8;;\u{1B}\\",
+            1,
+            "\u{1B}]8;;https://x.invalid\u{1B}\\a\u{1B}]8;;\u{1B}\\\u{1B}[0m",
+            "\u{1B}]8;;https://x.invalid\u{1B}\\b\u{1B}]8;;\u{1B}\\"
+        )
     ])
     func `styled text is split by terminal columns`(text: String, column: Int, before: String, from: String) {
         #expect(text.columns(before: column) == before)
         #expect(text.columns(from: column) == from)
+    }
+
+    @Test(arguments: [("a界b", 4), ("\u{1B}[1;36m● 27.3\u{1B}[0m ★", 8), ("\u{1B}]8;;https://x.invalid\u{1B}\\link\u{1B}]8;;\u{1B}\\", 4)])
+    func `the width of styled text counts terminal columns`(text: String, width: Int) {
+        #expect(text.unstyledWidth == width)
     }
 }
 
