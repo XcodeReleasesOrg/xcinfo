@@ -59,6 +59,11 @@
 - macOS does not show its Keychain dialog while the terminal UI is in raw mode. The terminal UI therefore reads the Keychain lazily, once, when a download or install first needs it: it hands the terminal back in cooked mode for the read (`TUISession.withTerminalReleased`), pauses key reading, and returns to raw mode with pending input discarded. "Try the Keychain again" after a refused read leaves the full-screen view completely. `-v` or `XCINFO_DEBUG_KEYCHAIN=1` logs the terminal state used for the read
 - Verified by hand on 2026-11-17: an install inside the terminal UI (release build), with the Keychain dialog appearing at the first action, download or verification, extraction with progress and the setup steps
 - `SIGTERM` and `SIGHUP` end the UI through `InterruptSignals` and restore the terminal
+- Look: one accent color (cyan). `TUIStyle` holds `Style`, `Background` and `Span`; `line(_:width:)` truncates and pads spans by their plain width, so every frame stays exactly `width` wide. With `usesColors` off (`NO_COLOR`, no terminal) the same text is drawn without escape sequences and every marker stays visible (`›` for the selection, `[ Yes ]` for the chosen answer)
+- Header bar with the counts and the active Xcode (`Core.selectedXcode(among:)`, from `xcode-select -p`, marked ★); rows with ● installed, ○ available, ✕ not installable, colored release tags, and date and size columns that drop out on narrow lists; section rules and a scroll bar when the list overflows; key chips in the help line
+- Links in the details are OSC 8 hyperlinks only with colors; every line of a wrapped address links to the full URL and the size stays outside the link. `unstyled`, `unstyledWidth` and `columns(before:)` / `columns(from:)` treat OSC 8 as zero-width
+- Dialogs have rounded corners in the accent color and dim everything behind them; the chosen answer is highlighted without changing the keys or the default. The running step spins on the existing 100 ms key-polling tick, never while the terminal is handed over
+- Looked at by hand on 2026-12-21 (release build): the restyled list. Not yet verified by hand: clicking OSC 8 links, a light terminal theme, the spinner and colored progress bar during a real download, and the highlighted dialog answer
 
 ## Apple sign-in
 
