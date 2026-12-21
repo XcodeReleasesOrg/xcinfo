@@ -1,3 +1,4 @@
+import Dependencies
 import Foundation
 import Testing
 import XCIFoundation
@@ -280,5 +281,27 @@ struct SwitchTests {
         #expect(switched.url.lastPathComponent == "Xcode-15.app")
         #expect(fixture.prompt.chosen.values.isEmpty)
         #expect(fixture.logs.messages.contains("Using Xcode 15.0 (15A2), the final release. Use '15.0 Beta 2' for a beta."))
+    }
+
+    @Test(arguments: [
+        ("Xcode-27.app/Contents/Developer", "Xcode-27.app"),
+        ("Xcode-26.app/Contents/Developer", "Xcode-26.app"),
+        ("Library/Developer/CommandLineTools", nil)
+    ])
+    func `the active xcode is the one xcode-select points into`(developerDirectory: String, expected: String?) async throws {
+        let folder = try TemporaryDirectory()
+        let installed = ["Xcode-27.app", "Xcode-26.app"].map {
+            XcodeApplication(url: folder.url.appendingPathComponent($0), xcode: .fixture("16.0", build: "16A1"))
+        }
+        let shell = FakeShell { call in
+            call.command == "xcode-select" && call.args == ["-p"]
+                ? (0, folder.url.appendingPathComponent(developerDirectory).path + "\n", "")
+                : (1, "", "")
+        }
+        let core = withDependencies { $0.processes = shell.client } operation: { Core() }
+
+        let active = await core.selectedXcode(among: installed)
+
+        #expect(active?.url.lastPathComponent == expected)
     }
 }

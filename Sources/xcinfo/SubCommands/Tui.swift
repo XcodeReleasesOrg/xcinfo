@@ -35,7 +35,7 @@ extension XCInfo {
                             let core = Core()
                             let list = try await core.list(shouldUpdate: true, showAllVersions: true, filter: nil)
                             let installed = try await core.installedXcodes(shouldUpdate: false)
-                            return (list, installed)
+                            return await (list, installed, core.selectedXcode(among: installed)?.url)
                         }
                     },
                     perform: { command, session in

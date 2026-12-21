@@ -52,6 +52,7 @@ public struct TUIActivity: Sendable, Equatable {
     public var progress: OutputProgress?
     public private(set) var lines: [Line] = []
     public var showsVerbose: Bool
+    public var spinnerPhase = 0
 
     public init(title: String, steps: [String] = [], showsVerbose: Bool = false) {
         self.title = title

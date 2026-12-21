@@ -50,6 +50,7 @@ public struct TUIModel: Sendable, Equatable {
     public var activity: TUIActivity?
     public var installSetup: TUIInstallSetup?
     public var runtimeSetup: TUIRuntimeSetup?
+    public var activeXcode: URL?
 
     var isEditingText: Bool {
         if let dialog, case .text = dialog.question {
@@ -63,7 +64,7 @@ public struct TUIModel: Sendable, Equatable {
         self.status = status
     }
 
-    public init(list: XcodeList, installed: [XcodeApplication], status: String? = nil) {
+    public init(list: XcodeList, installed: [XcodeApplication], active: URL? = nil, status: String? = nil) {
         let installedBuilds = Set(installed.map(\.xcode.version.build))
         let notInstallableBuilds = Set(list.notInstallable.map(\.version.build))
         let available = list.listed.filter {
@@ -83,6 +84,7 @@ public struct TUIModel: Sendable, Equatable {
             ].filter { !$0.entries.isEmpty },
             status: status
         )
+        activeXcode = active
     }
 
     public var entries: [TUIEntry] {

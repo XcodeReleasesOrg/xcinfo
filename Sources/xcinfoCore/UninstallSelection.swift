@@ -26,11 +26,24 @@ extension Core {
         let isLinked = (try? FileManager.default.destinationOfSymbolicLink(atPath: link.path))
             .map { URL(fileURLWithPath: $0, relativeTo: link.deletingLastPathComponent()).resolvingSymlinksInPath().path == target } ??
             false
-        let developerDirectory = await (try? processes.run("xcode-select", ["-p"]))
-            .flatMap { $0.exitStatus == EXIT_SUCCESS ? $0.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil }
-            .map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
-        let isSelected = developerDirectory.map { $0 == target || $0.hasPrefix(target + "/") } ?? false
+        let isSelected = await selectedDeveloperDirectory.map { $0 == target || $0.hasPrefix(target + "/") } ?? false
         return XcodeSelectionState(isLinked: isLinked, isSelected: isSelected)
+    }
+
+    public func selectedXcode(among installed: [XcodeApplication]) async -> XcodeApplication? {
+        guard let directory = await selectedDeveloperDirectory else { return nil }
+        return installed.first { application in
+            let target = application.url.resolvingSymlinksInPath().path
+            return directory == target || directory.hasPrefix(target + "/")
+        }
+    }
+
+    private var selectedDeveloperDirectory: String? {
+        get async {
+            await (try? processes.run("xcode-select", ["-p"]))
+                .flatMap { $0.exitStatus == EXIT_SUCCESS ? $0.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil }
+                .map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+        }
     }
 
     func replaceSelection(_ state: XcodeSelectionState, of removed: XcodeApplication, with remaining: [XcodeApplication]) async {

@@ -8,11 +8,11 @@ import XCIFoundation
 import xcinfoCore
 
 public struct TUIActions: Sendable {
-    public var load: @Sendable () async throws -> (XcodeList, [XcodeApplication])
+    public var load: @Sendable () async throws -> (XcodeList, [XcodeApplication], active: URL?)
     public var perform: @Sendable (TUICommand, TUISession) async -> TUIOutcome
 
     public init(
-        load: @escaping @Sendable () async throws -> (XcodeList, [XcodeApplication]),
+        load: @escaping @Sendable () async throws -> (XcodeList, [XcodeApplication], active: URL?),
         perform: @escaping @Sendable (TUICommand, TUISession) async -> TUIOutcome
     ) {
         self.load = load
@@ -81,6 +81,7 @@ public struct TUIApp: Sendable {
 
         var lastDraw = ContinuousClock.now
         var isDirty = false
+        var isTerminalReleased = false
 
         func draw(force: Bool = false) {
             let size = terminal.size
@@ -99,6 +100,10 @@ public struct TUIApp: Sendable {
         for await event in inputs {
             switch event {
             case .tick:
+                if model.activity?.state == .running, !isTerminalReleased {
+                    model.activity?.spinnerPhase += 1
+                    isDirty = true
+                }
                 draw()
                 continue
             case let .output(output):
@@ -113,10 +118,12 @@ public struct TUIApp: Sendable {
             case let .releaseTerminal(release):
                 model.activity?.apply(.message(release.message, .plain))
                 draw(force: true)
+                isTerminalReleased = true
                 await terminal.handOver(release, gate: gate)
                 continue
             case let .reacquireTerminal(release):
                 await terminal.takeBack(release, gate: gate)
+                isTerminalReleased = false
                 lastSize = nil
             case let .finished(outcome):
                 model.activity?.finish(succeeded: outcome.succeeded, message: outcome.message)
@@ -196,8 +203,8 @@ public struct TUIApp: Sendable {
 
     private func load(status: String?, keepingSelection selection: Int = 0) async -> TUIModel {
         do {
-            let (list, installed) = try await actions.load()
-            var model = TUIModel(list: list, installed: installed, status: status)
+            let (list, installed, active) = try await actions.load()
+            var model = TUIModel(list: list, installed: installed, active: active, status: status)
             model.selection = min(selection, max(0, model.entries.count - 1))
             return model
         } catch {
