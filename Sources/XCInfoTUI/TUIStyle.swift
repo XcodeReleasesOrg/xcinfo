@@ -29,6 +29,7 @@ extension TUIRenderer {
         case headerTitle
         case headerText
         case border
+        case choice
 
         var code: String {
             switch self {
@@ -46,6 +47,7 @@ extension TUIRenderer {
             case .star: "1;33"
             case .headerTitle: "1;97"
             case .headerText: "97"
+            case .choice: "1;30;46"
             }
         }
     }

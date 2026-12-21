@@ -115,4 +115,35 @@ struct TUIDialogTests {
         #expect(lines.contains { $0.contains("│   iOS 27.2 (24B8117), 8.32 GB") })
         #expect(lines.contains { $0.contains("│ Delete them too?") })
     }
+
+    @Test
+    func `the chosen answer of a confirmation stands out in the accent color`() {
+        var dialog = TUIDialog(.confirm(prompt: "Move Xcode 16.0 to the Trash?"))
+        let colored = TUIRenderer(usesColors: true)
+
+        #expect(colored.box(dialog, width: 80).contains { $0.contains("\u{1B}[1;30;46m[ Yes ]\u{1B}[0m \u{1B}[2m  No  \u{1B}[0m") })
+
+        _ = dialog.handle(.right)
+
+        #expect(colored.box(dialog, width: 80).contains { $0.contains("\u{1B}[2m  Yes  \u{1B}[0m \u{1B}[1;30;46m[ No ]\u{1B}[0m") })
+        #expect(dialog.handle(.enter) == .confirm(false))
+    }
+
+    @Test
+    func `without colors the chosen answer keeps its brackets`() {
+        var dialog = TUIDialog(.confirm(prompt: "Move Xcode 16.0 to the Trash?"))
+        let plain = TUIRenderer(usesColors: false)
+
+        #expect(plain.box(dialog, width: 80).contains { $0.contains("│ [ Yes ]   No  ") })
+        _ = dialog.handle(.right)
+        #expect(plain.box(dialog, width: 80).contains { $0.contains("│   Yes   [ No ]") })
+        #expect(!plain.box(dialog, width: 80).joined().contains("\u{1B}"))
+    }
+
+    @Test
+    func `a confirmation still starts on yes`() {
+        var dialog = TUIDialog(.confirm(prompt: "Delete them too?"))
+
+        #expect(dialog.handle(.enter) == .confirm(true))
+    }
 }

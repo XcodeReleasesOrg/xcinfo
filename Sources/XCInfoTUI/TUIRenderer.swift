@@ -197,17 +197,35 @@ public struct TUIRenderer: Sendable {
     }
 
     func box(_ dialog: TUIDialog, width: Int) -> [String] {
-        box(dialog.prompt.components(separatedBy: "\n") + [""] + dialog.lines(fieldWidth: max(10, min(56, width - 10))), width: width)
+        let prompt = dialog.prompt.components(separatedBy: "\n").map { [Span($0, .strong)] }
+        let lines = dialog.lines(fieldWidth: max(10, min(56, width - 10)))
+        let body: [[Span]] = switch dialog.question {
+        case .confirm:
+            [confirmSpans(selection: dialog.selection)] + lines.dropFirst().map { [Span($0, .dim)] }
+        case .choice:
+            lines.dropLast().map { [Span($0, $0.hasPrefix("›") ? .heading : .plain)] } + [[Span(lines.last ?? "", .dim)]]
+        case .text:
+            [[Span(lines[0])], [Span(lines[1], .error)], [Span(lines[2], .dim)]]
+        }
+        return box(prompt + [[]] + body, width: width)
+    }
+
+    func confirmSpans(selection: Int) -> [Span] {
+        let button = { (title: String, isSelected: Bool) in
+            isSelected ? Span("[ \(title) ]", .choice) : Span("  \(title)  ", .dim)
+        }
+        return [button("Yes", selection == 0), Span(" "), button("No", selection != 0)]
     }
 
     func box(_ content: [String], width: Int) -> [String] {
-        let innerWidth = max(20, min(width - 6, (content.map(\.count).max() ?? 0) + 2))
+        box(content.map { [Span($0)] }, width: width)
+    }
+
+    func box(_ content: [[Span]], width: Int) -> [String] {
+        let innerWidth = max(20, min(width - 6, (content.map(\.plainText.count).max() ?? 0) + 2))
         let border = String(repeating: "─", count: innerWidth)
         return [paint("╭" + border + "╮", .border)]
-            + content.map { paint("│", .border) + " " + $0.truncated(to: innerWidth - 2).padded(to: innerWidth - 2) + " " + paint(
-                "│",
-                .border
-            ) }
+            + content.map { paint("│", .border) + " " + line($0, width: innerWidth - 2) + " " + paint("│", .border) }
             + [paint("╰" + border + "╯", .border)]
     }
 
