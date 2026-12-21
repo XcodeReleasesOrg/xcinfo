@@ -83,4 +83,33 @@ struct TUIDetailTests {
         #expect(wrapped.map { $0.trimmingCharacters(in: .whitespaces) }.joined() == url)
         #expect(wrapped.last?.hasSuffix("Xcode_27.3_beta_Apple_silicon.xip") == true)
     }
+
+    @Test(arguments: [40, 60, 200])
+    func `every line of a link points to the full address and leaves out the size`(width: Int) throws {
+        let url = "https://download.developer.apple.com/Developer_Tools/Xcode_27.3/Xcode_27.3.xip"
+        let xcode = Xcode.fixture("27.3", build: "27C47", download: url, size: 2_072_504_600)
+        let lines = TUIRenderer(usesColors: true).detailSpans(TUIEntry(kind: .available, xcode: xcode), activeXcode: nil, width: width)
+        let start = try #require(lines.firstIndex { $0.plainText.hasPrefix("  Download .xip:") })
+        let rows = Array(lines[start...].prefix { !$0.isEmpty }.filter { !$0.plainText.hasPrefix("  SHA-1") })
+        let spans = rows.flatMap(\.self)
+
+        #expect(spans.filter { $0.link != nil }.map(\.text).joined() == url)
+        #expect(spans.allSatisfy { $0.link == nil || $0.link?.absoluteString == url })
+        #expect(spans.filter { $0.link != nil }.allSatisfy { !$0.text.contains("GB") })
+        #expect(spans.map(\.text).joined().contains(" (2.07 GB)"))
+    }
+
+    @Test
+    func `wrapped links are hyperlinks on every line only with colors`() {
+        let url = "https://download.developer.apple.com/Developer_Tools/Xcode_27.3/Xcode_27.3.xip"
+        let entry = TUIEntry(kind: .available, xcode: .fixture("27.3", build: "27C47", download: url, size: 2_072_504_600))
+        let model = TUIModel(sections: [TUISection(title: "Available", entries: [entry])])
+
+        let colored = TUIRenderer(usesColors: true).render(model, width: 100, height: 30)
+        let plain = TUIRenderer(usesColors: false).render(model, width: 100, height: 30)
+
+        #expect(colored.count { $0.contains("\u{1B}]8;;\(url)\u{1B}\\") } >= 2)
+        #expect(!colored.contains { $0.contains("GB)\u{1B}[0m\u{1B}]8;;\u{1B}\\") })
+        #expect(!plain.joined().contains("\u{1B}"))
+    }
 }

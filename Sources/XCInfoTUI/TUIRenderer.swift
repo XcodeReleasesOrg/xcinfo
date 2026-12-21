@@ -345,24 +345,28 @@ public struct TUIRenderer: Sendable {
         } + [xcode.releaseNotes.map { [("Release notes", $0.url.absoluteString, Optional($0.url))] }].compactMap(\.self)
         let links = Array(groups.map { group in
             group.flatMap { label, value, url -> [[Span]] in
-                let style: Style = url == nil ? .value : .link
+                let linkLength = url.map(\.absoluteString).flatMap { value.hasPrefix($0) ? $0.count : nil } ?? 0
                 let inline = "  \(label): \(value)"
                 guard inline.count > width else {
-                    let target = url.map(\.absoluteString).flatMap { value.hasPrefix($0) ? $0 : nil } ?? ""
-                    return [[
-                        Span("  \(label): ", .label),
-                        Span(target, .link, link: url),
-                        Span(String(value.dropFirst(target.count)), .value)
-                    ]]
+                    return [[Span("  \(label): ", .label)] + linkSpans(value, linkLength: linkLength, url: url)]
                 }
-                return [[Span("  \(label):", .label)]] + "    \(value)".pathWrapped(to: width, indent: 4)
-                    .map { [Span(String($0.prefix(4))), Span(String($0.dropFirst(4)), style, link: url)] }
+                var consumed = 0
+                return [[Span("  \(label):", .label)]] + "    \(value)".pathWrapped(to: width, indent: 4).map { line in
+                    let piece = String(line.dropFirst(4))
+                    defer { consumed += piece.count }
+                    return [Span(String(line.prefix(4)))] + linkSpans(piece, linkLength: max(0, linkLength - consumed), url: url)
+                }
             }
         }.joined(separator: [[]]))
         if !links.isEmpty {
             lines += [[], [Span("Links", .heading)]] + links
         }
         return lines
+    }
+
+    private func linkSpans(_ text: String, linkLength: Int, url: URL?) -> [Span] {
+        let linked = String(text.prefix(linkLength))
+        return [Span(linked, .link, link: url), Span(String(text.dropFirst(linked.count)), .value)]
     }
 
     func helpItems(for entry: TUIEntry?) -> [(key: String, label: String)] {
