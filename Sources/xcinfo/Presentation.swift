@@ -133,7 +133,7 @@ extension Xcode {
             }
         }
 
-        let links = downloadLinks.map { ($0.downloadLabel, $0.downloadDescription) }
+        let links = downloadLinks.flatMap(\.detailRows).map { ($0.label, $0.value) }
             + [releaseNotes.map { ("Release Notes", $0.url.absoluteString) }].compactMap(\.self)
         if !links.isEmpty {
             let width = links.map { $0.0.count + 1 }.max() ?? 0

@@ -65,13 +65,15 @@ struct PresentationTests {
             "27.3",
             build: "27C47",
             download: "https://download.example.invalid/Xcode_27.3.xip",
+            sha1: "fcff971a9c3737d807eca5d1ee96dca1606b2544",
             size: 2_072_504_600,
             aea: "https://download.example.invalid/Xcode_27.3.aea"
         )
         let lines = TUIRenderer(usesColors: false).detailLines(TUIEntry(kind: .available, xcode: xcode))
 
-        #expect(Array(lines.suffix(2)) == [
+        #expect(Array(lines.suffix(3)) == [
             "  Download .xip: https://download.example.invalid/Xcode_27.3.xip (2.07 GB)",
+            "  SHA-1 .xip: fcff971a9c3737d807eca5d1ee96dca1606b2544",
             "  Download .aea: https://download.example.invalid/Xcode_27.3.aea"
         ])
     }

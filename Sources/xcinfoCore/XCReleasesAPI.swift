@@ -186,6 +186,11 @@ public extension Link {
     var downloadDescription: String {
         url.absoluteString + (formattedSize.map { " (\($0))" } ?? "")
     }
+
+    var detailRows: [(label: String, value: String)] {
+        [(downloadLabel, downloadDescription)] + [sha1.map { (archiveFormat.map { "SHA-1 .\($0.rawValue)" } ?? "SHA-1", $0) }]
+            .compactMap(\.self)
+    }
 }
 
 extension Xcode: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {

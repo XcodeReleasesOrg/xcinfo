@@ -258,7 +258,7 @@ public struct TUIRenderer: Sendable {
             lines += compilers.keys.sorted()
                 .map { "  \($0) \(compilers[$0]?.first?.number ?? ""): \(compilers[$0]?.first?.build ?? "")" }
         }
-        let links = (xcode.downloadLinks.map { ($0.downloadLabel, $0.downloadDescription) }
+        let links = (xcode.downloadLinks.flatMap(\.detailRows).map { ($0.label, $0.value) }
             + [xcode.releaseNotes.map { ("Release notes", $0.url.absoluteString) }].compactMap(\.self))
             .flatMap { label, value in
                 let inline = "  \(label): \(value)"
