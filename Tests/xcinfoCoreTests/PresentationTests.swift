@@ -3,19 +3,18 @@ import Testing
 import XCIFoundation
 @testable import xcinfo
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct PresentationTests {
-    private let xcode = Xcode(
-        version: Version("15A240d", "15.0", .release),
-        date: (2_023, 9, 18),
+    private let xcode = Xcode.fixture(
+        "15.0",
+        build: "15A240d",
+        date: .day(2_023, 9, 18),
         requires: "13.5",
-        sdks: SDKs(macOS: Version("23A334"), iOS: Version("21A325")),
-        compilers: Compilers(swift: Version("5.9.0.128.108", "5.9")),
-        links: Links(
-            download: Link("https://download.example.invalid/Xcode_15.xip"),
-            notes: Link("https://notes.example.invalid/15")
-        )
+        download: "https://download.example.invalid/Xcode_15.xip",
+        notes: "https://notes.example.invalid/15",
+        sdks: [.macOS(Version(build: "23A334")), .iOS(Version(build: "21A325"))],
+        compilers: [.swift(Version(number: "5.9", build: "5.9.0.128.108"))]
     )
 
     @Test
@@ -42,7 +41,7 @@ struct PresentationTests {
 
     @Test
     func `info without sdks, compilers and links ends with the requirement`() {
-        let bare = Xcode(version: Version("15A240d", "15.0", .release), date: (2_023, 9, 18), requires: "13.5")
+        let bare = Xcode.fixture("15.0", build: "15A240d", date: .day(2_023, 9, 18), requires: "13.5", download: nil)
 
         #expect(bare.infoLines.last?.strippingANSI == "Requires macOS 13.5")
     }

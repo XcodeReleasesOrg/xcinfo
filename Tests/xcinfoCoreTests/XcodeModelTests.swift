@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct XcodeModelTests {
     @Test(arguments: [
@@ -50,15 +50,17 @@ struct XcodeModelTests {
 
     @Test
     func `display name without a build number has empty parentheses`() {
-        let xcode = Xcode(version: Version(number: "15.0", nil, .release), date: (2_023, 9, 18), requires: "13.5")
+        var xcode = Xcode.fixture("15.0", build: "15A240d")
+        xcode.version = Version(number: "15.0")
 
         #expect(xcode.displayName == "15.0 ()")
     }
 
     @Test
     func `release date is built from the year, month and day`() {
-        let xcode = Xcode(version: Version("15A240d", "15.0", .release), date: (2_023, 9, 18), requires: "13.5")
-        let components = Calendar.current.dateComponents([.year, .month, .day], from: xcode.releaseDate)
+        var xcode = Xcode.fixture("15.0", build: "15A240d")
+        xcode.releaseDate = ReleaseDate(year: 2_023, month: 9, day: 18)
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: xcode.releasedAt)
 
         #expect(components.year == 2_023)
         #expect(components.month == 9)
@@ -67,13 +69,14 @@ struct XcodeModelTests {
 
     @Test
     func `release kind flags reflect the release`() {
-        #expect(Version("1", "1.0", .gm).isGM)
-        #expect(Version("1", "1.0", .gmSeed(1)).isGMSeed)
-        #expect(Version("1", "1.0", .beta(1)).isBeta)
-        #expect(Version("1", "1.0", .dp(1)).isDP)
-        #expect(Version("1", "1.0", .rc(1)).isRC)
-        #expect(Version("1", "1.0", .release).isRelease)
-        #expect(!Version("1", "1.0", .release).isBeta)
+        #expect(Release.gm.isGM)
+        #expect(!Release.gmSeed(1).isGM)
+        #expect(Release.beta(1).isBeta)
+        #expect(Release.release.isRelease)
+        #expect(!Release.gm.isRelease)
+        #expect(!Release.release.isBeta)
+        #expect(Release.release.isFinal && Release.gm.isFinal)
+        #expect(![Release.gmSeed(1), .rc(1), .beta(1), .dp(1), .unknown("alpha", 1)].contains { $0.isFinal })
         #expect(Xcode.fixture("1.0", build: "1", release: .beta(2)).isBeta)
         #expect(!Xcode.fixture("1.0", build: "1", release: .gm).isBeta)
     }
@@ -92,8 +95,11 @@ struct XcodeModelTests {
 
     @Test
     func `sdk and compiler versions are keyed by name`() {
-        let sdks = SDKs(macOS: Version("23A334"), iOS: Version("21A325"))
-        let compilers = Compilers(clang: Version("1500.0.40.1", "15.0.0"), swift: Version("5.9.0.128.108", "5.9"))
+        let sdks: [SDK] = [.macOS(Version(build: "23A334")), .iOS(Version(build: "21A325"))]
+        let compilers: [Compiler] = [
+            .clang(Version(number: "15.0.0", build: "1500.0.40.1")),
+            .swift(Version(number: "5.9", build: "5.9.0.128.108"))
+        ]
 
         #expect(Set(sdks.keyed().keys) == ["macOS", "iOS"])
         #expect(sdks.keyed()["macOS"]?.first?.build == "23A334")
@@ -137,16 +143,16 @@ struct XcodeModelTests {
             build: "15A240d",
             release: .rc(2),
             notes: "https://notes.example.invalid",
-            sdks: SDKs(macOS: Version("23A334")),
-            compilers: Compilers(swift: Version("5.9.0.128.108", "5.9"))
+            sdks: [.macOS(Version(build: "23A334"))],
+            compilers: [.swift(Version(number: "5.9", build: "5.9.0.128.108"))]
         )
 
         let decoded = try JSONDecoder().decode(Xcode.self, from: JSONEncoder().encode(xcode))
 
         #expect(decoded.version.build == "15A240d")
-        #expect(decoded.version.release.versionType == .rc("2"))
-        #expect(decoded.links?.download?.url == xcode.links?.download?.url)
-        #expect(decoded.links?.notes?.url == xcode.links?.notes?.url)
+        #expect(decoded.release.versionType == .rc("2"))
+        #expect(decoded.download?.url == xcode.download?.url)
+        #expect(decoded.releaseNotes?.url == xcode.releaseNotes?.url)
         #expect(decoded.sdks?.keyed()["macOS"]?.first?.build == "23A334")
     }
 }

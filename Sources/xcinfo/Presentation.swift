@@ -7,7 +7,7 @@ import Foundation
 import Rainbow
 import XCIFoundation
 import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 // annotations.
 
@@ -110,8 +110,8 @@ extension Xcode {
             "",
             "Version info".cyan.bold,
             labeledName,
-            "Release date: \(releaseDate.formatted(Date.FormatStyle().year().month(.wide).day().locale(locale)))"
-                + " (\(releaseDate.formatted(.relative(presentation: .named, unitsStyle: .wide).locale(locale))))",
+            "Release date: \(releasedAt.formatted(Date.FormatStyle().year().month(.wide).day().locale(locale)))"
+                + " (\(releasedAt.formatted(.relative(presentation: .named, unitsStyle: .wide).locale(locale))))",
             "Requires macOS \(requires)"
         ]
 
@@ -133,8 +133,8 @@ extension Xcode {
             }
         }
 
-        let downloadLink = links?.download?.url.absoluteString
-        let notesLink = links?.notes?.url.absoluteString
+        let downloadLink = download?.url.absoluteString
+        let notesLink = releaseNotes?.url.absoluteString
         if downloadLink != nil || notesLink != nil {
             lines += ["", "Links".bold]
             downloadLink.map { lines.append("Download:      " + $0) }

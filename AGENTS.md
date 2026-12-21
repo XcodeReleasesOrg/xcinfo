@@ -12,7 +12,7 @@
   - `XCIFoundation`: `Logger`, Keychain access and small extensions
 - Dependency injection uses swift-dependencies (no TCA). One client per concern (`xcodeReleases`, `credentials`, `authentication`, `downloads`, `extraction`, `processes`, `fileSystem`, `keychain`, `workspace`, `logger`, `prompt`), declared with `@DependencyClient` and `DependencyKey` (`liveValue` and an unimplemented `testValue`). Use the built-in `\.continuousClock` and `\.date` for time
 - Dependencies come through SPM only. In `Package.swift`, list `dependencies` alphabetically by URL and give every Swift target `swiftSettings` (warnings are errors)
-- `XCModel` (`xcodereleases/data`) is pinned to a revision because the model moved to another repository; updating it is a separate change, not a drive-by bump
+- The release list comes from the xcodereleases.com API v1 (`/api/1/all.json`), decoded with the official `XcodeReleases` package. Its `Xcode` is Equatable and Hashable over all fields, so ordering goes through `isOlder(than:)` / `sortedNewestFirst()` and release identity through `isSameRelease(as:)`; xcinfo's own `Release` enum maps `ReleaseKind` (unknown kinds included)
 
 ## Concurrency
 
@@ -20,7 +20,7 @@
 - Shared mutable state lives in an `actor`. Everything else is a value type or a `final class` with only `let` properties
 - Values that cross actors are `Sendable`, and closures stored in clients are `@Sendable`
 - No global or static `var`s. Use `static let` or put the state in an actor
-- `@preconcurrency import`, `@unchecked Sendable` and `nonisolated(unsafe)` only where a dependency truly forces it, with a one-line comment at that place saying why. Current sites: `Rainbow` (global color switch, wrapped once in `Logger.isANSIEnabled`) and `XCModel` (unannotated value types)
+- `@preconcurrency import`, `@unchecked Sendable` and `nonisolated(unsafe)` only where a dependency truly forces it, with a one-line comment at that place saying why. Current site: `Rainbow` (global color switch, wrapped once in `Logger.isANSIEnabled`)
 - Don't fix a diagnostic with `-strict-concurrency=minimal`, `swiftLanguageModes: [.v5]` or by wrapping work in an unstructured `Task` to hop isolation
 
 ## Terminal I/O

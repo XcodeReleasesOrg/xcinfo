@@ -283,8 +283,10 @@ public actor OlympUs {
             cookiesToClean.isEmpty ? nil : "the stored session still had cookies it no longer needs: \(cookiesToClean.sorted().joined(separator: ", "))"
         ].compactMap { $0 }
         logger
-            .verbose(savedSession == nil ? "Saving the new session." :
-                "Saving the session because \(reasons.joined(separator: " and ")).")
+            .verbose(
+                savedSession == nil ? "Saving the new session." :
+                    "Saving the session because \(reasons.joined(separator: " and "))."
+            )
         guard let data = try? JSONEncoder().encode(StoredSession(assets: assets, cookies: cookieData()))
         else { return true }
         if hasLegacyCookies {

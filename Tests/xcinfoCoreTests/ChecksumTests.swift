@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import XCIFoundation
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct ChecksumTests {
     private let content = Data("xar!xip-content".utf8)

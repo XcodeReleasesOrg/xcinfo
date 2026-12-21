@@ -4,7 +4,7 @@ import XCIFoundation
 @testable import xcinfo
 @testable import xcinfoCore
 @testable import XCInfoTUI
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct SwitchTests {
     private let xcodes = [

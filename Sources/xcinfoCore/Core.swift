@@ -7,7 +7,7 @@ import Dependencies
 import Foundation
 import OlympUs
 import XCIFoundation
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 public enum CoreError: LocalizedError, Sendable {
     case authenticationFailed
@@ -213,7 +213,7 @@ public struct Core: Sendable {
             variant: .automatic(options.architecture)
         )
 
-        guard let url = xcode.links?.download?.url else {
+        guard let url = xcode.download?.url else {
             throw CoreError.invalidDownloadURL
         }
 
@@ -345,7 +345,7 @@ public struct Core: Sendable {
         case nil:
             return .unusable("it is not a .xip or .aea archive")
         case .xip:
-            guard let expected = xcode.checksums?.sha1?.lowercased(), !expected.isEmpty else {
+            guard let expected = xcode.download?.sha1, !expected.isEmpty else {
                 return .unusable("xcodereleases.com has no checksum to check it against")
             }
             let actual = try await ArchiveChecksum(url: file).sha1(logger: logger)
@@ -380,7 +380,7 @@ public struct Core: Sendable {
             logger.log("xcodereleases.com lists no SHA-1 for the .aea archive. Its Apple signature is checked during extraction instead.")
             return nil
         }
-        guard let expected = xcode.checksums?.sha1?.lowercased(), !expected.isEmpty else {
+        guard let expected = xcode.download?.sha1, !expected.isEmpty else {
             logger.verbose("xcodereleases.com has no checksum for Xcode \(xcode.displayVersion); skipping the SHA-1 check.")
             return nil
         }
@@ -499,7 +499,7 @@ public struct Core: Sendable {
     @discardableResult
     public func switchXcode(to version: String?, options: SwitchOptions, updateVersionList: Bool) async throws -> XcodeApplication {
         let knownVersions = try await list(shouldUpdate: updateVersionList)
-        let xcodes = try await findInstalledXcodes(for: version, knownVersions: knownVersions).sorted(by: >)
+        let xcodes = try await findInstalledXcodes(for: version, knownVersions: knownVersions).sortedNewestFirst()
         guard !xcodes.isEmpty else {
             throw CoreError.noInstalledXcode(version)
         }
@@ -554,7 +554,7 @@ public struct Core: Sendable {
             throw CoreError.uninstallationFailed("No Xcode releases found.")
         }
 
-        let xcodes: [XcodeApplication] = try await findInstalledXcodes(for: version, knownVersions: knownVersions).sorted(by: >)
+        let xcodes: [XcodeApplication] = try await findInstalledXcodes(for: version, knownVersions: knownVersions).sortedNewestFirst()
 
         guard !xcodes.isEmpty else {
             throw CoreError.uninstallationFailed("No matching Xcode version found.")
@@ -886,10 +886,10 @@ extension Core {
         let finals = candidates.filter { xcode($0).isFinalRelease }
         let exact = finals.filter { xcode($0).hasVersionNumber(of: versionParts) }
         let pool = versionParts.minor != nil && !exact.isEmpty ? exact : finals.isEmpty ? candidates : finals
-        guard let newest = pool.map(xcode).max() else { return candidates }
+        guard let newest = pool.map(xcode).newest() else { return candidates }
         let chosen = candidates.filter { xcode($0).displayName == newest.displayName }
 
-        let excludedPrerelease = candidates.map(xcode).filter { !$0.isFinalRelease && $0.version.number == newest.version.number }.max()
+        let excludedPrerelease = candidates.map(xcode).filter { !$0.isFinalRelease && $0.version.number == newest.version.number }.newest()
         var message = switch (finals.isEmpty, versionParts.minor) {
         case (true, _):
             "Using Xcode \(newest.displayName), the newest pre-release of \(query); there is no final release yet."
@@ -898,7 +898,7 @@ extension Core {
         case (false, .some):
             "Using Xcode \(newest.displayName), the final release."
         }
-        if !finals.isEmpty, let excludedPrerelease, let kind = excludedPrerelease.version.release.kindDescription {
+        if !finals.isEmpty, let excludedPrerelease, let kind = excludedPrerelease.release.kindDescription {
             message += " Use '\(excludedPrerelease.displayVersion)' for \(kind)."
         }
         logger.log(message)
@@ -993,7 +993,7 @@ extension Core {
             } else {
                 return nil
             }
-        }.sorted(by: >)
+        }.sortedNewestFirst()
     }
 
     private func xcodeList(_ xcodes: [Xcode], showAllVersions: Bool, filter: ListFilter?) async throws -> XcodeList {
@@ -1001,9 +1001,9 @@ extension Core {
         case .none:
             xcodes
         case .onlyGM:
-            xcodes.filter { $0.version.isGM }
+            xcodes.filter { $0.release.isGM }
         case .onlyReleases:
-            xcodes.filter { $0.version.isRelease }
+            xcodes.filter { $0.release.isRelease }
         }
 
         guard !versions.isEmpty else {
@@ -1012,22 +1012,22 @@ extension Core {
 
         let installableVersions = versions.filter {
             guard let installableOsVersion = OperatingSystemVersion(string: $0.requires) else { return false }
-            return $0.links?.download?.url != nil &&
+            return $0.download != nil &&
                 ProcessInfo.processInfo.isOperatingSystemAtLeast(installableOsVersion)
         }
 
         let referenceDate = Calendar.current.date(byAdding: DateComponents(year: -1), to: Date())!
         let listedVersions = showAllVersions
             ? versions
-            : installableVersions.filter { $0.releaseDate > referenceDate }
+            : installableVersions.filter { $0.releasedAt > referenceDate }
 
         let installedVersions = try await installedXcodes(knownVersions: versions).map(\.xcode)
         let notInstallableVersions = Set(versions).subtracting(installableVersions)
 
         return XcodeList(
-            listed: listedVersions.sorted(by: >),
-            installed: installedVersions.sorted(by: >),
-            notInstallable: notInstallableVersions.sorted(by: >)
+            listed: listedVersions.sortedNewestFirst(),
+            installed: installedVersions.sortedNewestFirst(),
+            notInstallable: notInstallableVersions.sortedNewestFirst()
         )
     }
 }
@@ -1052,49 +1052,6 @@ private extension String {
     static let xcodesCacheFile = "xcinfo.json"
 }
 
-struct InstalledXcode {
-    var path: String
-    var version: Version
-
-    init(path: String, version: Version) {
-        self.path = path
-        self.version = version
-    }
-
-    init?(path: String.SubSequence) {
-        let path = String(path)
-        let url = URL(fileURLWithPath: path)
-        let infoPlistURL = url.appendingPathComponent("Contents/Info.plist")
-        let versionURL = url.appendingPathComponent("Contents/version.plist")
-
-        guard
-            let shortBuildNumber = NSDictionary(contentsOf: infoPlistURL)?["CFBundleShortVersionString"] as? String,
-            let plistBuild = NSDictionary(contentsOf: versionURL)?["ProductBuildVersion"] as? String
-        else { return nil }
-
-        self.init(path: path, version: .init(plistBuild, shortBuildNumber, .release))
-    }
-}
-
-extension InstalledXcode {
-    var displayVersion: String {
-        var components: [String] = []
-        if let number = version.number {
-            components.append(number)
-        }
-        if case let .gmSeed(version) = version.release {
-            components.append("GM Seed \(version)")
-        } else if case let .beta(version) = version.release {
-            components.append("Beta \(version)")
-        } else if case let .dp(version) = version.release {
-            components.append("DP \(version)")
-        } else if case let .rc(version) = version.release {
-            components.append("RC \(version)")
-        }
-        return components.joined(separator: " ")
-    }
-}
-
 extension Xcode {
     func matching(_ versionParts: VersionParts) -> Bool {
         guard let parts = version.number?.split(separator: ".") else {
@@ -1108,7 +1065,7 @@ extension Xcode {
         let minor = parts[safe: 1].flatMap { Int(String($0)) }
         let patch = parts[safe: 2].flatMap { Int(String($0)) }
 
-        let p = VersionParts(major: major, minor: minor, patch: patch, type: version.release.versionType)
+        let p = VersionParts(major: major, minor: minor, patch: patch, type: release.versionType)
         if p.major != versionParts.major {
             return false
         }
@@ -1134,7 +1091,7 @@ extension Xcode {
             let versionNumberHaveSamePrefix = self.version.number?.lowercased()
                 .hasPrefix(fullVersion ?? version) == true
             let betaVersionsAreSame: Bool = {
-                guard case let .beta(version) = self.version.release else { return false }
+                guard case let .beta(version) = self.release else { return false }
                 return version == betaVersion
             }()
             let areSameVersions = self.version.build?.lowercased() == version

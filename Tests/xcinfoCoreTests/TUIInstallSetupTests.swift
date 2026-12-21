@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import xcinfoCore
 @testable import XCInfoTUI
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct TUIInstallSetupTests {
     private let xcode = Xcode.fixture("27.3", build: "27C5035i", release: .beta(2))

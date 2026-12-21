@@ -134,7 +134,7 @@ struct KeychainVaultTests {
     }
 
     @Test
-    func `a denied read is reported and not retried`() async throws {
+    func `a denied read is reported and not retried`() async {
         let storage = FakeVaultStorage(contents: VaultContents(accountName: "user"), failsReading: true)
         let vault = KeychainVault(storage: storage.storage)
 
@@ -488,7 +488,7 @@ struct SignInSessionTests {
     }
 
     @Test
-    func `a failing download authorization still fails the sign-in`() async throws {
+    func `a failing download authorization still fails the sign-in`() async {
         let logs = LogRecorder()
         let server = StubServer { request in
             switch request.url?.path {

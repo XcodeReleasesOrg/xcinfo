@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct CoreListTests {
     private let recent = Xcode.fixture("16.0", build: "16A1", date: .monthsAgo(1))

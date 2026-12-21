@@ -203,8 +203,10 @@ struct SRPTests {
 
         let paddedGenerator = [UInt8](repeating: 0, count: group.length - 1) + [2]
         let xored = zip(sha1(group.prime.bytes()), sha1(paddedGenerator)).map { $0 ^ $1 }
-        let expected = sha1(xored + sha1(Array("alice".utf8)) + salt + client.publicKey.bytes() + serverPublicKey.bytes() + proof
-            .sessionKey)
+        let expected = sha1(
+            xored + sha1(Array("alice".utf8)) + salt + client.publicKey.bytes() + serverPublicKey.bytes() + proof
+                .sessionKey
+        )
         #expect(proof.clientProof == expected)
         #expect(proof.expectedServerProof == sha1(client.publicKey.bytes() + proof.clientProof + proof.sessionKey))
     }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import xcinfoCore
 @testable import XCInfoTUI
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 private let keyExamples: [([UInt8], [Key])] = [
     ([0x1b, 0x5b, 0x41], [.up]),
@@ -180,8 +180,8 @@ struct TUIRendererTests {
                 entries: [TUIEntry(kind: .installed(URL(fileURLWithPath: "/Applications/Xcode.app")), xcode: .fixture(
                     "16.0",
                     build: "16A1",
-                    sdks: SDKs(macOS: Version("25A1")),
-                    compilers: Compilers(swift: Version("6.0.0.1", "6.0"))
+                    sdks: [.macOS(Version(build: "25A1"))],
+                    compilers: [.swift(Version(number: "6.0", build: "6.0.0.1"))]
                 ))]
             ),
             TUISection(title: "Available", entries: xcodes.map { TUIEntry(kind: .available, xcode: $0) })

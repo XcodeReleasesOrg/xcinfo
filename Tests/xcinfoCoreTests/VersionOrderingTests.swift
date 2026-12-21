@@ -1,26 +1,30 @@
 import Foundation
 import Testing
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 struct VersionOrderingTests {
+    private func xcode(_ build: String, _ number: String, _ release: Release = .gm) -> Xcode {
+        .fixture(number, build: build, release: release)
+    }
+
     @Test
     func `newer betas sort above older betas and older releases`() {
-        let first = Version("8A218a", "8.0")
-        let second = Version("11M392q", "11.0", .beta(6))
-        let third = Version("11M374r", "11.0", .beta(4))
+        let first = xcode("8A218a", "8.0")
+        let second = xcode("11M392q", "11.0", .beta(6))
+        let third = xcode("11M374r", "11.0", .beta(4))
 
-        let sorted = [second, third, first].sorted { $0 > $1 }
-        #expect(sorted.map(\.build) == [second, third, first].map(\.build))
+        let sorted = [second, third, first].sortedNewestFirst()
+        #expect(sorted.map(\.version.build) == [second, third, first].map(\.version.build))
     }
 
     @Test
     func `two releases sort by version number`() {
-        let first = Version("10A255", "10.0")
-        let second = Version("10B61", "10.1")
+        let first = xcode("10A255", "10.0")
+        let second = xcode("10B61", "10.1")
 
-        let sorted = [first, second].sorted { $0 > $1 }
-        #expect(sorted.map(\.build) == [second, first].map(\.build))
+        let sorted = [first, second].sortedNewestFirst()
+        #expect(sorted.map(\.version.build) == [second, first].map(\.version.build))
     }
 
     @Test(arguments: [
@@ -30,17 +34,17 @@ struct VersionOrderingTests {
         ("14.3.1", "15.0"),
     ])
     func `version numbers compare numerically`(lower: String, higher: String) {
-        #expect(Version("1", lower, .release) < Version("2", higher, .release))
-        #expect(!(Version("2", higher, .release) < Version("1", lower, .release)))
+        #expect(xcode("1", lower, .release).isOlder(than: xcode("2", higher, .release)))
+        #expect(!xcode("2", higher, .release).isOlder(than: xcode("1", lower, .release)))
     }
 
     @Test
     func `gm versions with the same number compare by build`() {
-        let older = Version("10A254a", "10.0", .gm)
-        let newer = Version("10A255", "10.0", .gm)
+        let older = xcode("10A254a", "10.0", .gm)
+        let newer = xcode("10A255", "10.0", .gm)
 
-        #expect(older < newer)
-        #expect(!(newer < older))
+        #expect(older.isOlder(than: newer))
+        #expect(!newer.isOlder(than: older))
     }
 
     @Test(arguments: [
@@ -50,8 +54,8 @@ struct VersionOrderingTests {
         (.gmSeed(1), .gmSeed(2)),
     ])
     func `prereleases with the same number compare by their counter`(lower: Release, higher: Release) {
-        #expect(Version("1", "15.0", lower) < Version("2", "15.0", higher))
-        #expect(!(Version("2", "15.0", higher) < Version("1", "15.0", lower)))
+        #expect(xcode("1", "15.0", lower).isOlder(than: xcode("2", "15.0", higher)))
+        #expect(!xcode("2", "15.0", higher).isOlder(than: xcode("1", "15.0", lower)))
     }
 
     @Test(arguments: [
@@ -62,14 +66,26 @@ struct VersionOrderingTests {
         (.beta(1), .release),
     ])
     func `prereleases sort below later release kinds with the same number`(lower: Release, higher: Release) {
-        #expect(Version("15A5160n", "15.0", lower) < Version("15A240d", "15.0", higher))
-        #expect(!(Version("15A240d", "15.0", higher) < Version("15A5160n", "15.0", lower)))
+        #expect(xcode("15A5160n", "15.0", lower).isOlder(than: xcode("15A240d", "15.0", higher)))
+        #expect(!xcode("15A240d", "15.0", higher).isOlder(than: xcode("15A5160n", "15.0", lower)))
+    }
+
+    @Test
+    func `unknown release kinds sort below developer previews with the same number`() throws {
+        let json = #"{"name":"Xcode","version":{"number":"15.0","build":"15A1"},"releaseKind":{"name":"alpha","number":2},"#
+            + #""releaseDate":{"year":2023,"month":6,"day":5},"supportedOSRange":{"minimum":{"number":"13.0"}}}"#
+        let alpha = try JSONDecoder().decode(Xcode.self, from: Data(json.utf8))
+
+        #expect(alpha.release == .unknown("alpha", 2))
+        #expect(alpha.displayVersion == "15.0 alpha 2")
+        #expect(alpha.isOlder(than: xcode("15A2", "15.0", .dp(1))))
+        #expect(!alpha.isFinalRelease)
     }
 
     @Test
     func `releases with the same number compare by build`() {
-        #expect(Version("15A240d", "15.0", .release) < Version("15A240e", "15.0", .release))
-        #expect(Version("15A240d", "15.0", .gm) < Version("15A240e", "15.0", .release))
+        #expect(xcode("15A240d", "15.0", .release).isOlder(than: xcode("15A240e", "15.0", .release)))
+        #expect(xcode("15A240d", "15.0", .gm).isOlder(than: xcode("15A240e", "15.0", .release)))
     }
 
     @Test
@@ -77,8 +93,9 @@ struct VersionOrderingTests {
         let older = Xcode.fixture("14.3", build: "14E222b")
         let newer = Xcode.fixture("15.0", build: "15A240d")
 
-        #expect(older < newer)
-        #expect([older, newer].sorted(by: >).map(\.version.build) == ["15A240d", "14E222b"])
+        #expect(older.isOlder(than: newer))
+        #expect([older, newer].sortedNewestFirst().map(\.version.build) == ["15A240d", "14E222b"])
+        #expect([older, newer].newest() == newer)
     }
 
     @Test
@@ -86,28 +103,27 @@ struct VersionOrderingTests {
         let older = XcodeApplication(url: URL(fileURLWithPath: "/tmp/a.app"), xcode: .fixture("14.3", build: "14E222b"))
         let newer = XcodeApplication(url: URL(fileURLWithPath: "/tmp/b.app"), xcode: .fixture("15.0", build: "15A240d"))
 
-        #expect(older < newer)
+        #expect([older, newer].sortedNewestFirst() == [newer, older])
     }
 
     @Test
-    func `versions with the same number and release are equal and hash alike`() {
-        let first = Version("15A240d", "15.0", .release)
-        let second = Version("15A240d", "15.0", .release)
+    func `versions with the same number and release are the same release`() {
+        let first = xcode("15A240d", "15.0", .release)
+        let second = xcode("15A240d", "15.0", .release)
 
+        #expect(first.isSameRelease(as: second))
         #expect(first == second)
         #expect(first.hashValue == second.hashValue)
-        #expect(Xcode.fixture("15.0", build: "15A240d") == Xcode.fixture("15.0", build: "15A240d"))
     }
 
     @Test
     func `different releases with the same number are not equal`() {
-        let beta4 = Version("11M374r", "11.0", .beta(4))
-        let beta6 = Version("11M392q", "11.0", .beta(6))
+        let beta4 = xcode("11M374r", "11.0", .beta(4))
+        let beta6 = xcode("11M392q", "11.0", .beta(6))
 
+        #expect(!beta4.isSameRelease(as: beta6))
         #expect(beta4 != beta6)
         #expect(Set([beta4, beta6]).count == 2)
-        #expect(Set([Xcode.fixture("11.0", build: "11M374r", release: .beta(4)), .fixture("11.0", build: "11M392q", release: .beta(6))])
-            .count == 2)
     }
 }
 
@@ -148,7 +164,8 @@ struct XcodeMatchingTests {
 
     @Test
     func `xcodes without a number never match`() throws {
-        let xcode = Xcode(version: Version("15A240d"), date: (2_023, 9, 18), requires: "13.5")
+        var xcode = Xcode.fixture("15.0", build: "15A240d")
+        xcode.version = Version(build: "15A240d")
 
         #expect(try !xcode.matching(#require(VersionParts(rawValue: "15"))))
     }

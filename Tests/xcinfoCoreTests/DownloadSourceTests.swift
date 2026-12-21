@@ -2,7 +2,7 @@ import Foundation
 import OlympUs
 import Testing
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 private let folder = "https://download.developer.apple.com/Developer_Tools/Xcode_27.4"
 private let xip = URL(string: "\(folder)/Xcode_27.4.xip")!

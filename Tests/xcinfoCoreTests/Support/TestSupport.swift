@@ -4,7 +4,7 @@ import OlympUs
 import os
 import XCIFoundation
 @testable import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 final class TemporaryDirectory: Sendable {
     let url: URL
@@ -326,28 +326,54 @@ extension Xcode {
         requires: String = "13.0",
         download: String? = "https://download.example.invalid/Xcode.xip",
         notes: String? = nil,
-        sdks: SDKs? = nil,
-        compilers: Compilers? = nil,
-        sha1: String? = nil
+        sdks: [SDK]? = nil,
+        compilers: [Compiler]? = nil,
+        sha1: String? = nil,
+        size: Int? = nil,
+        architectures: [Architecture]? = nil,
+        aea: String? = nil,
+        aeaSHA1: String? = nil,
+        aeaSize: Int? = nil
     ) -> Xcode {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        let links = (download == nil && notes == nil)
-            ? nil
-            : Links(download: download.map { Link($0) }, notes: notes.map { Link($0) })
+        let archives = [
+            download.map { Link.archive($0, sha1: sha1, size: size, architectures: architectures) },
+            aea.map { Link.archive($0, sha1: aeaSHA1, size: aeaSize, architectures: architectures) }
+        ].compactMap(\.self)
+        let releaseNotes = notes
+            .map { Link(url: URL(string: $0)!, architectures: nil, sizeInBytes: nil, checksums: nil, kind: .releaseNotes) }
+        let links = archives + [releaseNotes].compactMap(\.self)
         return Xcode(
             name: name,
-            version: Version(build, number, release),
-            date: (components.year!, components.month!, components.day!),
-            requires: requires,
+            version: Version(number: number, build: build),
+            releaseKind: release.releaseKind!,
+            releaseDate: ReleaseDate(year: components.year!, month: components.month!, day: components.day!),
+            supportedOSRange: VersionRange(minimum: Version(number: requires), maximum: nil),
             sdks: sdks,
             compilers: compilers,
-            links: links,
-            checksums: sha1.map { Checksums(sha1: $0) }
+            links: links.isEmpty ? nil : links,
+            isCurrent: false
+        )
+    }
+}
+
+extension Link {
+    static func archive(_ url: String, sha1: String? = nil, size: Int? = nil, architectures: [Architecture]? = nil) -> Link {
+        Link(
+            url: URL(string: url)!,
+            architectures: architectures,
+            sizeInBytes: size,
+            checksums: sha1.map { [.sha1: $0] },
+            kind: .xcode
         )
     }
 }
 
 extension Date {
+    static func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
     static func monthsAgo(_ months: Int) -> Date {
         Calendar.current.date(byAdding: .month, value: -months, to: Date())!
     }

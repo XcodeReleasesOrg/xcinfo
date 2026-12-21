@@ -1,5 +1,5 @@
 {
-  "originHash" : "a6d3b2d845cff1d5962ed7191eab32499df7a60bee1b574d23c5725462107251",
+  "originHash" : "b7e77887e46704bae3765772010bd6e8494dc3b25312717c1856eef85037fb07",
   "pins" : [
     {
       "identity" : "combine-schedulers",
@@ -8,14 +8,6 @@
       "state" : {
         "revision" : "114354e8c1667a2edc4993700fb9fa4f90157b56",
         "version" : "1.2.2"
-      }
-    },
-    {
-      "identity" : "data",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/xcodereleases/data.git",
-      "state" : {
-        "revision" : "500ee363f568086454a881a1343713704b125855"
       }
     },
     {
@@ -88,6 +80,15 @@
       "state" : {
         "revision" : "6c3990517fcc4c1db6952fccf4c562fb14097601",
         "version" : "3.3.0"
+      }
+    },
+    {
+      "identity" : "xcodereleases",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/XcodeReleasesOrg/XcodeReleases.git",
+      "state" : {
+        "revision" : "d888a72466250bbc0e0ff2302852ef7b189cd048",
+        "version" : "1.0.0"
       }
     }
   ],

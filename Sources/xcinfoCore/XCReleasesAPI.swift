@@ -5,11 +5,9 @@
 
 import Foundation
 import XCIFoundation
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
-// annotations.
-
-public struct XcodeApplication: Sendable {
+public struct XcodeApplication: Hashable, Sendable {
     public init(url: URL, xcode: Xcode) {
         self.url = url
         self.xcode = xcode
@@ -19,68 +17,167 @@ public struct XcodeApplication: Sendable {
     public var xcode: Xcode
 }
 
-extension XcodeApplication: Comparable {
-    public static func < (lhs: XcodeApplication, rhs: XcodeApplication) -> Bool {
-        lhs.xcode < rhs.xcode
+public enum Release: Hashable, Sendable {
+    case gm
+    case gmSeed(Int)
+    case rc(Int)
+    case beta(Int)
+    case dp(Int)
+    case release
+    case unknown(String, Int?)
+
+    public init(_ kind: ReleaseKind) {
+        let number = kind.number ?? 1
+        self = switch kind.name {
+        case .release: .release
+        case .gm: .gm
+        case .gmSeed: .gmSeed(number)
+        case .releaseCandidate: .rc(number)
+        case .beta: .beta(number)
+        case .developerPreview: .dp(number)
+        default: .unknown(kind.name.rawValue, kind.number)
+        }
+    }
+
+    public var releaseKind: ReleaseKind? {
+        switch self {
+        case .release: .release
+        case .gm: .gm
+        case let .gmSeed(number): .gmSeed(number)
+        case let .rc(number): .releaseCandidate(number)
+        case let .beta(number): .beta(number)
+        case let .dp(number): .developerPreview(number)
+        case .unknown: nil
+        }
+    }
+
+    var isGM: Bool {
+        self == .gm
+    }
+
+    var isRelease: Bool {
+        self == .release
+    }
+
+    var isBeta: Bool {
+        guard case .beta = self else { return false }
+        return true
+    }
+
+    var isFinal: Bool {
+        switch self {
+        case .release, .gm: true
+        case .beta, .dp, .rc, .gmSeed, .unknown: false
+        }
+    }
+
+    var displaySuffix: String? {
+        switch self {
+        case .gm: "GM"
+        case let .gmSeed(number): "GM Seed \(number)"
+        case let .beta(number): "Beta \(number)"
+        case let .dp(number): "DP \(number)"
+        case let .rc(number): "RC \(number)"
+        case let .unknown(name, number): ([name] + [number.map(String.init)].compactMap(\.self)).joined(separator: " ")
+        case .release: nil
+        }
+    }
+
+    var fileSuffix: String? {
+        switch self {
+        case .gm: "gm"
+        case let .gmSeed(number): "gmseed_\(number)"
+        case let .beta(number): "beta_\(number)"
+        case let .dp(number): "dp_\(number)"
+        case let .rc(number): "rc_\(number)"
+        case let .unknown(name, number): ([name.lowercased()] + [number.map(String.init)].compactMap(\.self)).joined(separator: "_")
+        case .release: nil
+        }
+    }
+
+    var kindDescription: String? {
+        switch self {
+        case .rc: "a release candidate"
+        case .beta: "a beta"
+        case .dp: "a developer preview"
+        case .gmSeed: "the GM seed"
+        case .unknown: "a pre-release"
+        case .release, .gm: nil
+        }
+    }
+
+    var rank: Int {
+        switch self {
+        case .unknown: -1
+        case .dp: 0
+        case .beta: 1
+        case .rc: 2
+        case .gmSeed: 3
+        case .gm, .release: 4
+        }
+    }
+
+    var versionType: VersionParts.VersionType? {
+        switch self {
+        case .gm: .gm("")
+        case let .gmSeed(seed): .gm("Seed \(seed)")
+        case let .rc(rc): .rc(String(rc))
+        case let .beta(beta): .beta(String(beta))
+        case let .dp(dp): .dp(String(dp))
+        case .release, .unknown: nil
+        }
     }
 }
 
 public extension Xcode {
-    var releaseDate: Date {
+    var release: Release {
+        Release(releaseKind)
+    }
+
+    var releasedAt: Date {
         Calendar.current.date(from: DateComponents(
-            year: date.year,
-            month: date.month,
-            day: date.day
+            year: releaseDate.year,
+            month: releaseDate.month,
+            day: releaseDate.day
         )) ?? Date(timeIntervalSinceReferenceDate: 0)
+    }
+
+    var requires: String {
+        supportedOSRange.minimum.number ?? ""
+    }
+
+    var downloadLinks: [Link] {
+        let archives = (links ?? []).filter { $0.kind.name == .xcode }
+        return archives.filter { $0.archiveFormat == .xip } + archives.filter { $0.archiveFormat == .aea }
+            + archives.filter { $0.archiveFormat == nil }
+    }
+
+    var download: Link? {
+        downloadLinks.first
+    }
+
+    var releaseNotes: Link? {
+        links?.first { $0.kind.name == .releaseNotes }
+    }
+}
+
+public extension Link {
+    var archiveFormat: ArchiveFormat? {
+        ArchiveFormat(rawValue: url.pathExtension.lowercased())
+    }
+
+    var sha1: String? {
+        checksums?[.sha1]?.lowercased()
     }
 }
 
 extension Xcode: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {
     public var displayVersion: String {
-        var components: [String] = []
-        if let number = version.number {
-            components.append(number)
-        }
-
-        switch version.release {
-        case .gm:
-            components.append("GM")
-        case let .gmSeed(version):
-            components.append("GM Seed \(version)")
-        case let .beta(version):
-            components.append("Beta \(version)")
-        case let .dp(version):
-            components.append("DP \(version)")
-        case let .rc(version):
-            components.append("RC \(version)")
-        case .release:
-            break
-        }
-
-        return components.joined(separator: " ")
+        ([version.number] + [release.displaySuffix]).compactMap(\.self).joined(separator: " ")
     }
 
     private var namedVersion: String {
-        var components: [String] = []
-        if let number = version.number {
-            components.append(number)
-        }
-
-        switch version.release {
-        case .gm:
-            components.append("gm")
-        case let .gmSeed(version):
-            components.append("gmseed_\(version)")
-        case let .beta(version):
-            components.append("beta_\(version)")
-        case let .dp(version):
-            components.append("dp_\(version)")
-        case let .rc(version):
-            components.append("rc_\(version)")
-        case .release:
-            break
-        }
-        return components.joined(separator: "_")
+        ([version.number] + [release.fileSuffix]).compactMap(\.self).joined(separator: "_")
     }
 
     public var displayName: String {
@@ -88,21 +185,22 @@ extension Xcode: @retroactive CustomStringConvertible, @retroactive CustomDebugS
     }
 
     public var architecture: XcodeArchitecture? {
-        let download = links?.download?.url.lastPathComponent ?? ""
-        if name.localizedCaseInsensitiveContains("Apple Silicon") || download.hasSuffix("_Apple_silicon.xip") {
+        let downloads = downloadLinks.map(\.url.lastPathComponent)
+        if name.localizedCaseInsensitiveContains("Apple Silicon") || downloads.contains(where: { $0.hasSuffix("_Apple_silicon.xip") }) {
             return .appleSilicon
         }
-        if name.localizedCaseInsensitiveContains("Universal") || download.hasSuffix("_Universal.xip") {
+        if name.localizedCaseInsensitiveContains("Universal") || downloads.contains(where: { $0.hasSuffix("_Universal.xip") }) {
             return .universal
         }
         return nil
     }
 
     var isFinalRelease: Bool {
-        switch version.release {
-        case .release, .gm: true
-        case .beta, .dp, .rc, .gmSeed: false
-        }
+        release.isFinal
+    }
+
+    var isBeta: Bool {
+        release.isBeta
     }
 
     func hasVersionNumber(of versionParts: VersionParts) -> Bool {
@@ -112,7 +210,7 @@ extension Xcode: @retroactive CustomStringConvertible, @retroactive CustomDebugS
     }
 
     func isVariant(of other: Xcode) -> Bool {
-        displayName == other.displayName && links?.download?.url != other.links?.download?.url
+        displayName == other.displayName && download?.url != other.download?.url
     }
 
     public var labeledName: String {
@@ -139,119 +237,63 @@ extension Xcode: @retroactive CustomStringConvertible, @retroactive CustomDebugS
     }
 }
 
-extension Xcode {
-    var isBeta: Bool {
-        version.isBeta
-    }
-}
-
-extension Version {
-    var isGM: Bool {
-        release.isGM
-    }
-
-    var isGMSeed: Bool {
-        guard case .gmSeed = release else { return false }
-        return true
-    }
-
-    var isBeta: Bool {
-        guard case .beta = release else { return false }
-        return true
-    }
-
-    var isDP: Bool {
-        guard case .dp = release else { return false }
-        return true
-    }
-
-    var isRC: Bool {
-        guard case .rc = release else { return false }
-        return true
-    }
-
-    var isRelease: Bool {
-        guard case .release = release else { return false }
-        return true
-    }
-}
-
-extension Xcode: @retroactive Equatable, @retroactive Comparable, @retroactive Hashable {
-    public static func == (lhs: Xcode, rhs: Xcode) -> Bool {
-        lhs.version == rhs.version
-    }
-
-    public static func < (lhs: Xcode, rhs: Xcode) -> Bool {
-        lhs.version < rhs.version
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(version)
-    }
-}
-
-extension Version: @retroactive Equatable, @retroactive Comparable, @retroactive Hashable {
-    public static func < (lhs: Version, rhs: Version) -> Bool {
-        let numberComparision: ComparisonResult = {
-            guard let lhsNumber = lhs.number, let rhsNumber = rhs.number else { return .orderedSame }
+public extension Xcode {
+    func isOlder(than other: Xcode) -> Bool {
+        let numberComparison: ComparisonResult = {
+            guard let lhsNumber = version.number, let rhsNumber = other.version.number else { return .orderedSame }
             return lhsNumber.compare(rhsNumber, options: .numeric)
         }()
 
-        if lhs.isGM, rhs.isGM {
-            if
-                numberComparision == .orderedSame,
-                let lhsBuild = lhs.build,
-                let rhsBuild = rhs.build
-            {
+        if release.isGM, other.release.isGM {
+            if numberComparison == .orderedSame, let lhsBuild = version.build, let rhsBuild = other.version.build {
                 return lhsBuild.compare(rhsBuild, options: .numeric) == .orderedAscending
-            } else {
-                return numberComparision == .orderedAscending
             }
-        } else if numberComparision == .orderedSame {
-            switch (lhs.release, rhs.release) {
-            case let (.gmSeed(lhsVersion), .gmSeed(rhsVersion)):
-                return lhsVersion < rhsVersion
-            case let (.beta(lhsVersion), .beta(rhsVersion)):
-                return lhsVersion < rhsVersion
-            case let (.dp(lhsVersion), .dp(rhsVersion)):
-                return lhsVersion < rhsVersion
-            case let (.rc(lhsVersion), .rc(rhsVersion)):
-                return lhsVersion < rhsVersion
-            case (.gm, .release), (.release, .gm), (.release, .release):
-                guard let lhsBuild = lhs.build, let rhsBuild = rhs.build else { return false }
-                return lhsBuild.compare(rhsBuild, options: .numeric) == .orderedAscending
-            default:
-                return lhs.release.rank < rhs.release.rank
-            }
+            return numberComparison == .orderedAscending
         }
-        return numberComparision == .orderedAscending
+        guard numberComparison == .orderedSame else { return numberComparison == .orderedAscending }
+        switch (release, other.release) {
+        case let (.gmSeed(lhs), .gmSeed(rhs)), let (.beta(lhs), .beta(rhs)), let (.dp(lhs), .dp(rhs)), let (.rc(lhs), .rc(rhs)):
+            return lhs < rhs
+        case (.gm, .release), (.release, .gm), (.release, .release):
+            guard let lhsBuild = version.build, let rhsBuild = other.version.build else { return false }
+            return lhsBuild.compare(rhsBuild, options: .numeric) == .orderedAscending
+        default:
+            return release.rank < other.release.rank
+        }
     }
 
-    public static func == (lhs: Version, rhs: Version) -> Bool {
-        lhs.number == rhs.number && lhs.build == rhs.build && lhs.release.versionType == rhs.release.versionType
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(number)
-        hasher.combine(build)
+    func isSameRelease(as other: Xcode) -> Bool {
+        version.number == other.version.number && version.build == other.version.build && release.versionType == other.release.versionType
     }
 }
 
-public protocol KeyedVersions {}
-public extension KeyedVersions {
+public extension Sequence<Xcode> {
+    func sortedNewestFirst() -> [Xcode] {
+        sorted { $1.isOlder(than: $0) }
+    }
+
+    func newest() -> Xcode? {
+        self.max { $0.isOlder(than: $1) }
+    }
+}
+
+public extension Sequence<XcodeApplication> {
+    func sortedNewestFirst() -> [XcodeApplication] {
+        sorted { $1.xcode.isOlder(than: $0.xcode) }
+    }
+}
+
+public extension [SDK] {
     func keyed() -> [String: [Version]] {
-        let mirror = Mirror(reflecting: self)
-        var dict: [String: [Version]] = [:]
-        for child in mirror.children {
-            guard let key = child.label, let versions = child.value as? [Version] else { continue }
-            dict[key] = versions
-        }
-        return dict
+        Dictionary(grouping: self, by: \.platform.rawValue).mapValues { $0.map(\.version) }
     }
 }
 
-extension SDKs: KeyedVersions {}
-extension Compilers: KeyedVersions {}
+public extension [Compiler] {
+    func keyed() -> [String: [Version]] {
+        Dictionary(grouping: self, by: \.name.rawValue).mapValues { $0.map(\.version) }
+    }
+}
 
 public enum XCAPIError: Error, CustomStringConvertible, Sendable {
     case invalidResponse
@@ -309,7 +351,7 @@ public final class XCReleasesAPI: Sendable {
             let response = urlResponse as? HTTPURLResponse,
             (200 ... 299).contains(response.statusCode) else { throw XCAPIError.invalidResponse }
 
-        return try JSONDecoder().decode([Xcode].self, from: data)
+        return try XcodeReleases(from: data).xcodes
     }
 
     func removeCookies() {
@@ -329,45 +371,6 @@ extension OperatingSystemVersion {
 
     var versionString: String {
         "\(majorVersion).\(minorVersion).\(patchVersion)"
-    }
-}
-
-extension Release {
-    var kindDescription: String? {
-        switch self {
-        case .rc: "a release candidate"
-        case .beta: "a beta"
-        case .dp: "a developer preview"
-        case .gmSeed: "the GM seed"
-        case .release, .gm: nil
-        }
-    }
-
-    var rank: Int {
-        switch self {
-        case .dp: 0
-        case .beta: 1
-        case .rc: 2
-        case .gmSeed: 3
-        case .gm, .release: 4
-        }
-    }
-
-    var versionType: VersionParts.VersionType? {
-        switch self {
-        case .gm:
-            .gm("")
-        case let .gmSeed(seed):
-            .gm("Seed \(seed)")
-        case let .rc(rc):
-            .rc(String(rc))
-        case let .beta(beta):
-            .beta(String(beta))
-        case let .dp(dp):
-            .dp(String(dp))
-        case .release:
-            nil
-        }
     }
 }
 

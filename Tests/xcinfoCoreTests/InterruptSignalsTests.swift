@@ -24,7 +24,7 @@ struct InterruptSignalsTests {
     }
 
     @Test
-    func `an operation error is passed on`() async throws {
+    func `an operation error is passed on`() async {
         struct Failure: Error {}
 
         await #expect(throws: Failure.self) {
@@ -33,7 +33,7 @@ struct InterruptSignalsTests {
     }
 
     @Test
-    func `a signal cancels the operation, waits for it and reports the interruption`() async throws {
+    func `a signal cancels the operation, waits for it and reports the interruption`() async {
         let interrupts = Recorder<Int32>()
         let cleanups = Recorder<Bool>()
 
@@ -64,7 +64,7 @@ struct InterruptSignalsTests {
     }
 
     @Test
-    func `a nested watch finishes and leaves signals to the outer one`() async throws {
+    func `a nested watch finishes and leaves signals to the outer one`() async {
         let interrupts = Recorder<Int32>()
         let nested = Recorder<Int>()
 

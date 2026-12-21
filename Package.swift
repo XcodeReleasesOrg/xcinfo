@@ -22,8 +22,7 @@ let package = Package(
         .package(url: "https://github.com/onevcat/Rainbow", from: "4.2.2"),
         .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.2"),
         .package(url: "https://github.com/saagarjha/unxip", from: "3.3.0"),
-        // XCModel was moved out of this repository after this revision, so it stays pinned here.
-        .package(url: "https://github.com/xcodereleases/data.git", revision: "500ee363f568086454a881a1343713704b125855"),
+        .package(url: "https://github.com/XcodeReleasesOrg/XcodeReleases.git", from: "1.0.0"),
     ],
     targets: [
         .target(
@@ -37,7 +36,7 @@ let package = Package(
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 "XCIFoundation",
                 "xcinfoCore",
-                .product(name: "XCModel", package: "data"),
+                .product(name: "XcodeReleases", package: "XcodeReleases"),
             ],
             swiftSettings: swiftSettings
         ),
@@ -60,7 +59,7 @@ let package = Package(
                 "OlympUs",
                 "XCIFoundation",
                 .product(name: "libunxip", package: "unxip"),
-                .product(name: "XCModel", package: "data"),
+                .product(name: "XcodeReleases", package: "XcodeReleases"),
             ],
             swiftSettings: swiftSettings
         ),
@@ -75,7 +74,7 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
-                .product(name: "XCModel", package: "data"),
+                .product(name: "XcodeReleases", package: "XcodeReleases"),
             ],
             resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings

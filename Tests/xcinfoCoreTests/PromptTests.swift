@@ -85,7 +85,7 @@ struct PromptTests {
     }
 
     @Test
-    func `the end of the input stops asking`() throws {
+    func `the end of the input stops asking`() {
         let script = ScriptedConsole([])
 
         #expect(throws: PromptUnavailable(question: "Continue?")) { try script.console.agree("Continue?") }

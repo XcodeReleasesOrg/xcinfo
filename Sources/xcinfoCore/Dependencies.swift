@@ -10,7 +10,7 @@ import Foundation
 import IssueReporting
 import OlympUs
 import XCIFoundation
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 @DependencyClient
 public struct XcodeReleasesClient: Sendable {
@@ -88,7 +88,7 @@ public struct WorkspaceClient: Sendable {
 extension XcodeReleasesClient: DependencyKey {
     public static let liveValue: XcodeReleasesClient = {
         let api = XCReleasesAPI(
-            baseURL: URL(string: "https://xcodereleases.com/data.json")!,
+            baseURL: XcodeReleases.allXcodesJSON,
             session: .xcinfo
         )
         return XcodeReleasesClient(

@@ -6,7 +6,7 @@
 import Foundation
 import XCIFoundation
 import xcinfoCore
-@preconcurrency import XCModel // XCModel (Swift 5 mode, pinned) has immutable value types without Sendable annotations.
+import XcodeReleases
 
 // annotations.
 
@@ -237,7 +237,7 @@ public struct TUIRenderer: Sendable {
         guard let entry else { return [] }
         let xcode = entry.xcode
         var lines = [entry.title, ""]
-        let releaseDate = xcode.releaseDate
+        let releaseDate = xcode.releasedAt
             .formatted(Date.FormatStyle().year().month(.wide).day().locale(Locale(identifier: "en_US_POSIX")))
         lines.append("Released:  \(releaseDate)")
         lines.append("Requires:  macOS \(xcode.requires)")
@@ -258,7 +258,7 @@ public struct TUIRenderer: Sendable {
             lines += compilers.keys.sorted()
                 .map { "  \($0) \(compilers[$0]?.first?.number ?? ""): \(compilers[$0]?.first?.build ?? "")" }
         }
-        let links = [("Download", xcode.links?.download?.url), ("Release notes", xcode.links?.notes?.url)]
+        let links = [("Download", xcode.download?.url), ("Release notes", xcode.releaseNotes?.url)]
             .compactMap { label, url in
                 url.map { url in
                     let inline = "  \(label): \(url.absoluteString)"
