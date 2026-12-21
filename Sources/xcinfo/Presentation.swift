@@ -133,12 +133,13 @@ extension Xcode {
             }
         }
 
-        let links = downloadLinks.flatMap(\.detailRows).map { ($0.label, $0.value) }
-            + [releaseNotes.map { ("Release Notes", $0.url.absoluteString) }].compactMap(\.self)
-        if !links.isEmpty {
-            let width = links.map { $0.0.count + 1 }.max() ?? 0
+        let groups = downloadLinks.map { $0.detailRows.map { ($0.label, $0.value) } }
+            + [releaseNotes.map { [("Release Notes", $0.url.absoluteString)] }].compactMap(\.self)
+        if !groups.isEmpty {
+            let width = groups.joined().map { $0.0.count + 1 }.max() ?? 0
             lines += ["", "Links".bold]
-            lines += links.map { label, value in "\("\(label):".paddedWithSpaces(to: width)) \(value)" }
+            lines += groups.map { $0.map { label, value in "\("\(label):".paddedWithSpaces(to: width)) \(value)" } }
+                .joined(separator: [""])
         }
         return lines
     }
