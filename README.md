@@ -93,7 +93,7 @@ If the setup after the extraction does not finish, xcinfo says where the extract
 
 ### runtimes
 
-`xcinfo runtimes 27.3 ios,tvos` downloads and installs simulator runtimes for an installed Xcode 26 or later with that Xcode's `xcodebuild -downloadPlatform`: `ios`, `watchos`, `tvos`, `visionos`, comma-separated, or `all`. `install --runtimes` does the same right after the installation. `xcodebuild` downloads the runtimes from Apple itself, so xcinfo does not sign in for them; progress shows as one line per runtime, `-v` shows `xcodebuild`'s other output.
+`xcinfo runtimes 27.3 ios,tvos` downloads and installs simulator runtimes for an installed Xcode 26 or later with that Xcode's `xcodebuild -downloadPlatform`: `ios`, `watchos`, `tvos`, `visionos`, separated by commas or spaces, or `all`. `install --runtimes` does the same right after the installation. `xcodebuild` downloads the runtimes from Apple itself, so xcinfo does not sign in for them; progress shows as one line per runtime, `-v` shows `xcodebuild`'s other output.
 
 - `xcodebuild` takes the runtime variant that fits this Mac. `--universal` or `--apple-silicon` asks for the universal or the arm64 variant (with `install`, they also choose the Xcode download).
 - For Xcode before 26, `--runtimes` stops before the download with exit code 64; install the runtimes in Xcode's Settings > Components instead.

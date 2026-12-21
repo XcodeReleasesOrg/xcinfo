@@ -191,7 +191,10 @@ struct CommandLineTests {
 
     @Test(arguments: [
         (["install", "27.3", "--runtimes", "ios,watchos"], [SimulatorPlatform.iOS, .watchOS]),
-        (["install", "27.3", "--runtimes", "all"], SimulatorPlatform.allCases)
+        (["install", "27.3", "--runtimes", "all"], SimulatorPlatform.allCases),
+        (["install", "27.3", "--runtimes", "ios,", "watchos"], [.iOS, .watchOS]),
+        (["install", "27.3", "--runtimes", "ios", ",", "watchos"], [.iOS, .watchOS]),
+        (["install", "27.3", "--runtimes", "watchos", "ios", "--no-symlink"], [.iOS, .watchOS])
     ])
     func `install takes the simulator runtimes`(arguments: [String], expected: [SimulatorPlatform]) throws {
         #expect(try parse(XCInfo.Install.self, arguments).installationOptions.runtimes == expected)
@@ -204,6 +207,23 @@ struct CommandLineTests {
         }
         #expect(throws: (any Error).self) {
             try parse(XCInfo.Runtimes.self, ["runtimes", "27.3", "macos"])
+        }
+    }
+
+    @Test
+    func `a version after the runtimes is explained`() {
+        #expect(throws: (any Error).self) {
+            try parse(XCInfo.Install.self, ["install", "--runtimes", "ios", "27.2"])
+        }
+        #expect("27.2".unknownRuntimeMessage.hasSuffix("Give the Xcode version before --runtimes."))
+        #expect("macos".unknownRuntimeMessage == "Unknown simulator runtime 'macos'. Use ios, watchos, tvos, visionos, or all.")
+    }
+
+    @Test
+    func `runtimes takes platforms separated by spaces`() throws {
+        #expect(try parse(XCInfo.Runtimes.self, ["runtimes", "27.3", "ios,", "tvos"]).platforms == [.iOS, .tvOS])
+        #expect(throws: (any Error).self) {
+            try parse(XCInfo.Runtimes.self, ["runtimes", "27.3", ","])
         }
     }
 

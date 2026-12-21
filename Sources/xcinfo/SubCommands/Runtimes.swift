@@ -22,10 +22,17 @@ extension XCInfo {
         var xcodeVersion: String
 
         @Argument(
-            help: "The runtimes to install: ios, watchos, tvos, visionos, comma-separated, or all.",
+            help: ArgumentHelp(
+                "The runtimes to install: ios, watchos, tvos, visionos, separated by commas or spaces, or all.",
+                valueName: "platforms"
+            ),
             transform: SimulatorPlatform.list
         )
-        var platforms: [SimulatorPlatform]
+        var platformLists: [[SimulatorPlatform]]
+
+        var platforms: [SimulatorPlatform] {
+            platformLists.combined
+        }
 
         @Flag(name: .customLong("apple-silicon"), help: "Install the arm64 variant of the runtimes.")
         var prefersAppleSilicon: Bool = false
@@ -40,6 +47,9 @@ extension XCInfo {
         var globals: DefaultOptions
 
         mutating func validate() throws {
+            guard !platforms.isEmpty else {
+                throw ValidationError("Name at least one simulator runtime: ios, watchos, tvos, visionos, or all.")
+            }
             guard !(prefersAppleSilicon && prefersUniversal) else {
                 throw ValidationError("Use either --apple-silicon or --universal, not both.")
             }

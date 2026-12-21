@@ -244,10 +244,18 @@ struct InstallationOptions: ParsableArguments {
 
     @Option(
         name: .customLong("runtimes"),
-        help: "After the installation, download and install these simulator runtimes with xcodebuild (Xcode 26 or later): ios, watchos, tvos, visionos, comma-separated, or all.",
+        parsing: .upToNextOption,
+        help: ArgumentHelp(
+            "After the installation, download and install these simulator runtimes with xcodebuild (Xcode 26 or later): ios, watchos, tvos, visionos, separated by commas or spaces, or all. Give the Xcode version before this option.",
+            valueName: "platforms"
+        ),
         transform: SimulatorPlatform.list
     )
-    var runtimes: [SimulatorPlatform] = []
+    var runtimeLists: [[SimulatorPlatform]] = []
+
+    var runtimes: [SimulatorPlatform] {
+        runtimeLists.combined
+    }
 
     mutating func validate() throws {
         if xcodeVersion == nil, archiveFile == nil {
@@ -260,12 +268,25 @@ extension ArchiveFormat: ExpressibleByArgument {}
 
 extension SimulatorPlatform {
     static func list(_ argument: String) throws -> [SimulatorPlatform] {
+        guard !argument.allSatisfy({ $0 == "," || $0.isWhitespace }) else { return [] }
         guard let platforms = [SimulatorPlatform](argument: argument) else {
-            throw ValidationError(
-                "Unknown simulator runtime '\(argument)'. Use ios, watchos, tvos, visionos, a comma-separated list of them, or all."
-            )
+            throw ValidationError(argument.unknownRuntimeMessage)
         }
         return platforms
+    }
+}
+
+extension String {
+    var unknownRuntimeMessage: String {
+        "Unknown simulator runtime '\(self)'. Use ios, watchos, tvos, visionos, or all."
+            + (first?.isNumber == true ? " Give the Xcode version before --runtimes." : "")
+    }
+}
+
+extension [[SimulatorPlatform]] {
+    var combined: [SimulatorPlatform] {
+        let chosen = Set(joined())
+        return SimulatorPlatform.allCases.filter(chosen.contains)
     }
 }
 
