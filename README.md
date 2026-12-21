@@ -128,11 +128,12 @@ Deletes the Keychain item `xcinfo` (the stored Apple ID and the Apple session) a
 | d | Download the selected version |
 | u | Uninstall the selected installed version |
 | s | Switch to the selected installed version |
+| t | Install simulator runtimes for the selected installed Xcode 26 or later |
 | r | Reload the list |
 | q, Esc, Ctrl-C | Quit |
 
-- `i` first asks for the folder (default `/Applications`) and whether to point `/Applications/Xcode.app` to the new Xcode and select it with `xcode-select`. Tab moves between the fields, Space toggles, Return starts, Esc cancels.
-- Install, download, uninstall and switch run inside the full-screen view. A panel next to the list shows each step, the progress and the latest output lines. Esc or Ctrl-C stops the running action; a stopped download resumes next time. Return goes back to the list afterwards.
+- `i` first asks for the folder (default `/Applications`) and whether to point `/Applications/Xcode.app` to the new Xcode and select it with `xcode-select`. For Xcode 26 and later it also offers the simulator runtimes (iOS checked by default). Tab moves between the fields, Space toggles, Return starts, Esc cancels.
+- Install, download, uninstall, switch and runtimes run inside the full-screen view. A panel next to the list shows each step, the progress and the latest output lines. Esc or Ctrl-C stops the running action; a stopped download resumes next time. Return goes back to the list afterwards.
 - Questions open as dialogs over the view: the Apple ID, the Apple ID password, two-factor codes, the Mac administrator password, choices and confirmations. Password fields show only dots and are not kept after Return.
 - Text fields edit like a shell prompt: ← → move, Option-← → or Option-B/F move by word, Home/End or Ctrl-A/E jump to the start or end, Option-Backspace or Ctrl-W delete a word (a `/` ends a word), Ctrl-U deletes to the start, Ctrl-K to the end, Delete or Ctrl-D the next character. Pasting works, and line breaks in pasted text are dropped.
 - macOS does not show its Keychain dialog while the view owns the terminal, so xcinfo reads its Keychain item when an action first needs it and gives the terminal back for that moment.
@@ -264,7 +265,8 @@ xcinfo is licensed under the GNU Lesser General Public License 3.0 ([COPYING.LES
 - The cached list is `~/Library/Caches/xcinfo/xcinfo-v1.json`; the old `xcinfo.json` is ignored and removed on the next update
 - When xcodereleases.com lists a `.xip` and an `.aea`, the `.xip` is downloaded first and the `.aea` is the fallback; the `.aea` address is no longer derived from the `.xip`
 - Size and SHA-1 are checked per archive, now also for `.aea`; a size mismatch fails with exit code 5
-- `info` and the terminal UI show every archive with its size
+- `info` and the terminal UI show every archive with its size and SHA-1
+- `install --runtimes ios,watchos` (or `all`) installs simulator runtimes after the installation, and `xcinfo runtimes <version> <platforms>` installs them for an installed Xcode, both with `xcodebuild -downloadPlatform` (Xcode 26 and later); the terminal UI offers them in the install dialog and with `t`
 
 ### Version 2.1.0
 
