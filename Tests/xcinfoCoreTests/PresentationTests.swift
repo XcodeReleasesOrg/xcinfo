@@ -3,6 +3,7 @@ import Testing
 import XCIFoundation
 @testable import xcinfo
 @testable import xcinfoCore
+@testable import XCInfoTUI
 import XcodeReleases
 
 struct PresentationTests {
@@ -34,8 +35,44 @@ struct PresentationTests {
             "swift 5.9: 5.9.0.128.108",
             "",
             "Links",
-            "Download:      https://download.example.invalid/Xcode_15.xip",
+            "Download .xip: https://download.example.invalid/Xcode_15.xip",
             "Release Notes: https://notes.example.invalid/15"
+        ])
+    }
+
+    @Test
+    func `info lists the xip and the aea with their sizes`() {
+        let xcode = Xcode.fixture(
+            "27.3",
+            build: "27C47",
+            download: "https://download.example.invalid/Xcode_27.3.xip",
+            size: 2_072_504_600,
+            aea: "https://download.example.invalid/Xcode_27.3.aea",
+            aeaSize: 2_171_974_954
+        )
+        let lines = xcode.infoLines.map(\.strippingANSI)
+
+        #expect(Array(lines.suffix(3)) == [
+            "Links",
+            "Download .xip: https://download.example.invalid/Xcode_27.3.xip (2.07 GB)",
+            "Download .aea: https://download.example.invalid/Xcode_27.3.aea (2.17 GB)"
+        ])
+    }
+
+    @Test
+    func `the terminal ui details list the xip and the aea with their sizes`() {
+        let xcode = Xcode.fixture(
+            "27.3",
+            build: "27C47",
+            download: "https://download.example.invalid/Xcode_27.3.xip",
+            size: 2_072_504_600,
+            aea: "https://download.example.invalid/Xcode_27.3.aea"
+        )
+        let lines = TUIRenderer(usesColors: false).detailLines(TUIEntry(kind: .available, xcode: xcode))
+
+        #expect(Array(lines.suffix(2)) == [
+            "  Download .xip: https://download.example.invalid/Xcode_27.3.xip (2.07 GB)",
+            "  Download .aea: https://download.example.invalid/Xcode_27.3.aea"
         ])
     }
 

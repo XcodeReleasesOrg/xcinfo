@@ -65,7 +65,7 @@ struct TUIDetailTests {
         let url = "https://download.developer.apple.com/Developer_Tools/Xcode_27.3_beta/Xcode_27.3_beta_Apple_silicon.xip"
         let xcode = Xcode.fixture("27.3", build: "27C5020n", download: url)
         let lines = TUIRenderer(usesColors: false).detailLines(TUIEntry(kind: .available, xcode: xcode), width: width)
-        let start = try #require(lines.firstIndex(of: "  Download:"))
+        let start = try #require(lines.firstIndex(of: "  Download .xip:"))
         let wrapped = lines[(start + 1)...].prefix { $0.hasPrefix("    ") }
 
         #expect(wrapped.allSatisfy { $0.count <= width })

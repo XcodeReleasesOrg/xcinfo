@@ -258,17 +258,12 @@ public struct TUIRenderer: Sendable {
             lines += compilers.keys.sorted()
                 .map { "  \($0) \(compilers[$0]?.first?.number ?? ""): \(compilers[$0]?.first?.build ?? "")" }
         }
-        let links = [("Download", xcode.download?.url), ("Release notes", xcode.releaseNotes?.url)]
-            .compactMap { label, url in
-                url.map { url in
-                    let inline = "  \(label): \(url.absoluteString)"
-                    return inline.count <= width ? [inline] : ["  \(label):"] + "    \(url.absoluteString)".pathWrapped(
-                        to: width,
-                        indent: 4
-                    )
-                }
+        let links = (xcode.downloadLinks.map { ($0.downloadLabel, $0.downloadDescription) }
+            + [xcode.releaseNotes.map { ("Release notes", $0.url.absoluteString) }].compactMap(\.self))
+            .flatMap { label, value in
+                let inline = "  \(label): \(value)"
+                return inline.count <= width ? [inline] : ["  \(label):"] + "    \(value)".pathWrapped(to: width, indent: 4)
             }
-            .flatMap(\.self)
         if !links.isEmpty {
             lines += ["", "Links"] + links
         }

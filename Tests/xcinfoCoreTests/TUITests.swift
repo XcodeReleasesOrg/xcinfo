@@ -229,7 +229,7 @@ struct TUIRendererTests {
         #expect(lines.contains { $0.contains("│ Installed: /Applications/Xcode.app") })
         #expect(lines.contains { $0.contains("│   macOS: 25A1") })
         #expect(lines.contains { $0.contains("│   swift 6.0: 6.0.0.1") })
-        #expect(lines.contains { $0.contains("│   Download: https://download.example.invalid/Xcode.xip") })
+        #expect(lines.contains { $0.contains("│   Download .xip: https://download.example.invalid/Xcode.xip") })
     }
 
     @Test

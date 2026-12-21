@@ -174,6 +174,18 @@ public extension Link {
     var sha1: String? {
         checksums?[.sha1]?.lowercased()
     }
+
+    var downloadLabel: String {
+        archiveFormat.map { "Download .\($0.rawValue)" } ?? "Download"
+    }
+
+    var formattedSize: String? {
+        sizeInBytes.map { Int64($0).formatted(ByteCountFormatStyle(style: .file, locale: Locale(identifier: "en_US_POSIX"))) }
+    }
+
+    var downloadDescription: String {
+        url.absoluteString + (formattedSize.map { " (\($0))" } ?? "")
+    }
 }
 
 extension Xcode: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {

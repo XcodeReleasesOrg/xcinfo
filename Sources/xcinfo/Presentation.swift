@@ -133,12 +133,12 @@ extension Xcode {
             }
         }
 
-        let downloadLink = download?.url.absoluteString
-        let notesLink = releaseNotes?.url.absoluteString
-        if downloadLink != nil || notesLink != nil {
+        let links = downloadLinks.map { ($0.downloadLabel, $0.downloadDescription) }
+            + [releaseNotes.map { ("Release Notes", $0.url.absoluteString) }].compactMap(\.self)
+        if !links.isEmpty {
+            let width = links.map { $0.0.count + 1 }.max() ?? 0
             lines += ["", "Links".bold]
-            downloadLink.map { lines.append("Download:      " + $0) }
-            notesLink.map { lines.append("Release Notes: " + $0) }
+            lines += links.map { label, value in "\("\(label):".paddedWithSpaces(to: width)) \(value)" }
         }
         return lines
     }
