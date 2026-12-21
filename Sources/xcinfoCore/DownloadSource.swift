@@ -4,55 +4,50 @@
 //
 
 import Foundation
+import XcodeReleases
 
 struct DownloadSource: Equatable {
-    let url: URL
+    let candidates: [Link]
     let note: String?
-    let derivedFallback: URL?
 
-    init(listed: URL, offered: [URL]?, format: ArchiveFormat? = nil) throws {
-        let offered = offered ?? []
-        let xip = offered.first { $0.pathExtension.lowercased() == "xip" }
-        let aea = offered.first { $0.pathExtension.lowercased() == "aea" }
-        let listedFormat = ArchiveFormat(rawValue: listed.pathExtension.lowercased())
-        switch format {
-        case .xip:
-            guard let url = xip ?? (listedFormat == .xip && offered.isEmpty ? listed : nil) else {
-                throw CoreError.archiveFormatNotOffered(.xip, offered: offered.map(\.lastPathComponent))
+    var link: Link {
+        candidates[0]
+    }
+
+    var fallbacks: [Link] {
+        Array(candidates.dropFirst())
+    }
+
+    init(listed: [Link], offered: [URL]?, format: ArchiveFormat? = nil) throws {
+        let offered = (offered ?? []).filter { ArchiveFormat(rawValue: $0.pathExtension.lowercased()) != nil }
+        let available = offered.isEmpty ? listed : Self.available(listed: listed, offered: offered)
+        let names = available.map(\.url.lastPathComponent)
+        if let format {
+            let matching = available.filter { $0.archiveFormat == format }
+            guard !matching.isEmpty else {
+                throw CoreError.archiveFormatNotOffered(format, offered: names)
             }
-            self.url = url
-            note = "Downloading the .xip as requested."
-            derivedFallback = nil
-        case .aea:
-            if let url = aea ?? (listedFormat == .aea ? listed : nil) {
-                self.url = url
-                note = "Downloading the .aea as requested."
-            } else if offered.isEmpty {
-                url = listed.deletingPathExtension().appendingPathExtension("aea")
-                note = "Downloading the .aea as requested, from an address derived from the .xip's: \(url)"
-            } else {
-                throw CoreError.archiveFormatNotOffered(.aea, offered: offered.map(\.lastPathComponent))
-            }
-            derivedFallback = nil
-        case nil:
-            switch (listedFormat, xip, aea) {
-            case let (_, xip?, aea):
-                url = xip
-                note = aea == nil ? nil : "Apple offers this version as .xip and .aea. Downloading the .xip, which xcodereleases.com has a checksum for."
-                derivedFallback = nil
-            case let (.xip, nil, aea?):
-                url = aea
-                note = "Apple offers this version only as .aea. Downloading \(aea.lastPathComponent)."
-                derivedFallback = nil
-            case (.xip, nil, nil):
-                url = listed
-                note = nil
-                derivedFallback = listed.deletingPathExtension().appendingPathExtension("aea")
-            default:
-                url = aea ?? listed
-                note = nil
-                derivedFallback = nil
-            }
+            candidates = matching
+            note = "Downloading the .\(format.rawValue) as requested."
+            return
         }
+        guard let first = available.first else { throw CoreError.invalidDownloadURL }
+        candidates = available
+        note = switch (first.archiveFormat, available.count) {
+        case (.xip, 2...):
+            "Apple offers this version as \(names.joined(separator: " and ")). Downloading the .xip first; the others are the fallback."
+        case (.aea, _) where listed.contains(where: { $0.archiveFormat == .xip }):
+            "Apple offers this version only as .aea. Downloading \(names[0])."
+        default:
+            nil
+        }
+    }
+
+    private static func available(listed: [Link], offered: [URL]) -> [Link] {
+        let listedURLs = Set(listed.map(\.url))
+        let unlisted = offered.filter { !listedURLs.contains($0) }
+            .map { Link(url: $0, architectures: nil, sizeInBytes: nil, checksums: nil, kind: .xcode) }
+        let candidates = listed.filter { offered.contains($0.url) } + unlisted
+        return candidates.filter { $0.archiveFormat == .xip } + candidates.filter { $0.archiveFormat == .aea }
     }
 }

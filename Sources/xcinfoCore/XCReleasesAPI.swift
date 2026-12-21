@@ -159,6 +159,11 @@ public extension Xcode {
     var releaseNotes: Link? {
         links?.first { $0.kind.name == .releaseNotes }
     }
+
+    internal func downloadLink(for archive: URL) -> Link? {
+        downloadLinks.first { $0.url.lastPathComponent == archive.lastPathComponent }
+            ?? ArchiveFormat(contentsOf: archive).flatMap { format in downloadLinks.first { $0.archiveFormat == format } }
+    }
 }
 
 public extension Link {
@@ -333,6 +338,22 @@ public enum XCAPIError: Error, CustomStringConvertible, Sendable {
         case .unauthorized:
             "The Apple Developer Portal did not authorize the download"
         }
+    }
+}
+
+extension XCAPIError {
+    var allowsFallback: Bool {
+        switch self {
+        case .unexpectedStatusCode, .downloadFailed, .unauthorized, .timeout, .invalidResponse: true
+        case .downloadInterrupted, .recoverableDownloadError, .invalidCache, .versionNotFound, .couldNotMoveToTemporaryFile,
+             .couldNotMoveToDestinationFolder: false
+        }
+    }
+}
+
+extension URL {
+    var fileSize: Int? {
+        (try? resourceValues(forKeys: [.fileSizeKey]))?.fileSize
     }
 }
 

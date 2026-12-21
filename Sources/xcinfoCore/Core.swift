@@ -25,6 +25,7 @@ public enum CoreError: LocalizedError, Sendable {
     case invalidExtractionOutputURL(URL)
     case noInstalledXcode(String?)
     case checksumMismatch(file: URL, expected: String, actual: String)
+    case sizeMismatch(file: URL, expected: Int, actual: Int)
     case versionRequired
     case destinationExists(URL, reason: String)
     case archiveFormatNotOffered(ArchiveFormat, offered: [String])
@@ -69,6 +70,11 @@ public enum CoreError: LocalizedError, Sendable {
         case let .checksumMismatch(file, expected, actual):
             """
             The archive at \(file.path) is corrupt: its SHA-1 is \(actual), but xcodereleases.com lists \(expected).
+            The file was kept. Delete it and run the command again to download it anew, or pass --no-verify to skip the check.
+            """
+        case let .sizeMismatch(file, expected, actual):
+            """
+            The archive at \(file.path) is incomplete or corrupt: it has \(actual) bytes, but xcodereleases.com lists \(expected).
             The file was kept. Delete it and run the command again to download it anew, or pass --no-verify to skip the check.
             """
         }
@@ -213,7 +219,7 @@ public struct Core: Sendable {
             variant: .automatic(options.architecture)
         )
 
-        guard let url = xcode.download?.url else {
+        guard let listed = xcode.download?.url else {
             throw CoreError.invalidDownloadURL
         }
 
@@ -222,50 +228,50 @@ public struct Core: Sendable {
 
         logger.beginSection("Downloading")
         let source = try DownloadSource(
-            listed: url,
-            offered: listing?.archiveURLs(inFolderOf: url, named: "Xcode \(xcode.displayVersion)"),
+            listed: xcode.downloadLinks,
+            offered: listing?.archiveURLs(inFolderOf: listed, named: "Xcode \(xcode.displayVersion)"),
             format: options.archiveFormat
         )
         if let note = source.note {
             logger.log(note)
         }
-        if let existing = try await reusableDownload(
-            at: options.destination.appendingPathComponent(source.url.lastPathComponent),
-            xcode: xcode,
-            options: options
-        ) {
-            return (xcode, existing)
+        for link in source.candidates {
+            if let existing = try await reusableDownload(
+                at: options.destination.appendingPathComponent(link.url.lastPathComponent),
+                link: link,
+                options: options
+            ) {
+                return (xcode, existing)
+            }
         }
         do {
-            let downloadURL: URL
-            do {
-                downloadURL = try await downloads.download(
-                    source.url,
-                    options.destination,
-                    options.disableSleep,
-                    options.connections
-                )
-            } catch XCAPIError.unexpectedStatusCode(404) where source.derivedFallback != nil {
-                let fallback = source.derivedFallback!
-                logger
-                    .warn(
-                        "Apple has no file at \(source.url.lastPathComponent). Trying the .aea at the same path, a derived address: \(fallback)"
-                    )
-                downloadURL = try await downloads.download(
-                    fallback,
-                    options.destination,
-                    options.disableSleep,
-                    options.connections
-                )
-            }
+            let (link, downloadURL) = try await download(source, options: options)
             logger.success("Downloaded to \(downloadURL.path)")
-            if options.verifiesChecksum, let mismatch = try await checksumMismatch(of: downloadURL, xcode: xcode) {
+            let verifiedLink = link.archiveFormat == ArchiveFormat(contentsOf: downloadURL) ? link : xcode.downloadLink(for: downloadURL)
+            if options.verifiesChecksum, let mismatch = try await checksumMismatch(of: downloadURL, link: verifiedLink) {
                 throw mismatch
             }
             return (xcode, downloadURL)
         } catch let error as XCAPIError {
             throw CoreError.downloadFailed(error.description)
         }
+    }
+
+    private func download(_ source: DownloadSource, options: DownloadOptions) async throws -> (Link, URL) {
+        var remaining = source.candidates[...]
+        while let link = remaining.popFirst() {
+            do {
+                let url = try await downloads.download(link.url, options.destination, options.disableSleep, options.connections)
+                return (link, url)
+            } catch let error as XCAPIError where error.allowsFallback {
+                guard let next = remaining.first else { throw error }
+                logger
+                    .warn(
+                        "The download of \(link.url.lastPathComponent) failed (\(error.description)). Trying \(next.url.lastPathComponent) instead."
+                    )
+            }
+        }
+        throw CoreError.invalidDownloadURL
     }
 
     /// Signs in to Apple ahead of a download and stores the Apple ID and the session in the Keychain item,
@@ -316,11 +322,11 @@ public struct Core: Sendable {
         case unusable(String)
     }
 
-    private func reusableDownload(at file: URL, xcode: Xcode, options: DownloadOptions) async throws -> URL? {
+    private func reusableDownload(at file: URL, link: Link, options: DownloadOptions) async throws -> URL? {
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         logger
             .log("\(file.lastPathComponent) is already in \(file.deletingLastPathComponent().path). Checking it before downloading again.")
-        switch try await check(existing: file, xcode: xcode) {
+        switch try await check(existing: file, link: link) {
         case let .valid(reason):
             logger.success("Using the existing \(file.path) (\(reason)).")
             return file
@@ -340,16 +346,21 @@ public struct Core: Sendable {
         }
     }
 
-    private func check(existing file: URL, xcode: Xcode) async throws -> ExistingDownload {
-        switch ArchiveFormat(contentsOf: file) {
-        case nil:
+    private func check(existing file: URL, link: Link) async throws -> ExistingDownload {
+        let format = ArchiveFormat(contentsOf: file)
+        guard let format else {
             return .unusable("it is not a .xip or .aea archive")
-        case .xip:
-            guard let expected = xcode.download?.sha1, !expected.isEmpty else {
-                return .unusable("xcodereleases.com has no checksum to check it against")
-            }
+        }
+        if let expected = link.sizeInBytes, let actual = file.fileSize, actual != expected {
+            return .unusable("its size (\(actual) bytes) does not match xcodereleases.com (\(expected) bytes)")
+        }
+        if let expected = link.sha1, !expected.isEmpty {
             let actual = try await ArchiveChecksum(url: file).sha1(logger: logger)
             return actual == expected ? .valid("SHA-1 matches xcodereleases.com") : .unusable("its SHA-1 does not match xcodereleases.com")
+        }
+        switch format {
+        case .xip:
+            return .unusable("xcodereleases.com has no checksum to check it against")
         case .aea:
             do {
                 try await verifySignature(of: file)
@@ -376,12 +387,22 @@ public struct Core: Sendable {
     }
 
     private func checksumMismatch(of archive: URL, xcode: Xcode) async throws -> CoreError? {
-        if ArchiveFormat(contentsOf: archive) == .aea {
-            logger.log("xcodereleases.com lists no SHA-1 for the .aea archive. Its Apple signature is checked during extraction instead.")
-            return nil
+        try await checksumMismatch(of: archive, link: xcode.downloadLink(for: archive))
+    }
+
+    private func checksumMismatch(of archive: URL, link: Link?) async throws -> CoreError? {
+        if let expected = link?.sizeInBytes, let actual = archive.fileSize, actual != expected {
+            return CoreError.sizeMismatch(file: archive, expected: expected, actual: actual)
         }
-        guard let expected = xcode.download?.sha1, !expected.isEmpty else {
-            logger.verbose("xcodereleases.com has no checksum for Xcode \(xcode.displayVersion); skipping the SHA-1 check.")
+        guard let expected = link?.sha1, !expected.isEmpty else {
+            if ArchiveFormat(contentsOf: archive) == .aea {
+                logger
+                    .log(
+                        "xcodereleases.com lists no SHA-1 for this .aea archive. Its Apple signature is checked during extraction instead."
+                    )
+            } else {
+                logger.verbose("xcodereleases.com has no checksum for \(archive.lastPathComponent); skipping the SHA-1 check.")
+            }
             return nil
         }
         let actual = try await ArchiveChecksum(url: archive).sha1(logger: logger)

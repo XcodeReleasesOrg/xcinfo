@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import XCIFoundation
+@testable import xcinfo
 @testable import xcinfoCore
 import XcodeReleases
 
@@ -87,7 +88,7 @@ struct ChecksumTests {
             updateVersionList: true
         )
 
-        #expect(logs.messages.contains("xcodereleases.com has no checksum for Xcode 15.0; skipping the SHA-1 check."))
+        #expect(logs.messages.contains("xcodereleases.com has no checksum for Xcode.xip; skipping the SHA-1 check."))
         #expect(logs.progress.isEmpty)
     }
 
@@ -107,7 +108,74 @@ struct ChecksumTests {
         #expect(url == archive)
         #expect(logs.progress.isEmpty)
         #expect(logs.messages
-            .contains("xcodereleases.com lists no SHA-1 for the .aea archive. Its Apple signature is checked during extraction instead."))
+            .contains("xcodereleases.com lists no SHA-1 for this .aea archive. Its Apple signature is checked during extraction instead."))
+    }
+
+    @Test
+    func `an aea is checked against the sha1 listed for the aea`() async throws {
+        let caches = try TemporaryDirectory()
+        let aeaContent = Data("AEA1signed".utf8)
+        let archive = try caches.file("Xcode_15.aea", contents: aeaContent)
+        let aeaSHA1 = try await ArchiveChecksum(url: archive).sha1(logger: LogRecorder().logger())
+        let xcodes = [Xcode.fixture(
+            "15.0",
+            build: "15A240d",
+            download: "https://download.example.invalid/Xcode_15.xip",
+            sha1: sha1,
+            aea: "https://download.example.invalid/Xcode_15.aea",
+            aeaSHA1: wrongSHA1,
+            aeaSize: aeaContent.count
+        )]
+        let core = Core.test(
+            logs: LogRecorder(),
+            cachesDirectory: caches.url,
+            listXcodes: { xcodes },
+            accountName: { "user" },
+            authenticate: { _, _ in },
+            download: { _, _, _, _ in archive },
+            applicationsDirectory: caches.url
+        )
+
+        await #expect {
+            try await core.download(
+                version: .latest,
+                options: .init(destination: caches.url.appendingPathComponent("Downloads"), disableSleep: false, archiveFormat: .aea),
+                updateVersionList: true
+            )
+        } throws: { error in
+            guard case let CoreError.checksumMismatch(_, expected, actual) = error else { return false }
+            return expected == wrongSHA1 && actual == aeaSHA1
+        }
+    }
+
+    @Test
+    func `a download with another size than listed is reported before hashing`() async throws {
+        let caches = try TemporaryDirectory()
+        let archive = try caches.file("Xcode.xip", contents: content)
+        let logs = LogRecorder()
+        let xcodes = [Xcode.fixture("15.0", build: "15A240d", sha1: sha1, size: content.count + 1)]
+        let core = Core.test(
+            logs: logs,
+            cachesDirectory: caches.url,
+            listXcodes: { xcodes },
+            accountName: { "user" },
+            authenticate: { _, _ in },
+            download: { _, _, _, _ in archive },
+            applicationsDirectory: caches.url
+        )
+
+        await #expect {
+            try await core.download(
+                version: .latest,
+                options: .init(destination: caches.url.appendingPathComponent("Downloads"), disableSleep: false),
+                updateVersionList: true
+            )
+        } throws: { error in
+            guard case let CoreError.sizeMismatch(file, expected, actual) = error else { return false }
+            return file == archive && expected == content.count + 1 && actual == content.count && error.exitCode == 5
+                && error.localizedDescription.contains("--no-verify")
+        }
+        #expect(logs.progress.isEmpty)
     }
 
     @Test
