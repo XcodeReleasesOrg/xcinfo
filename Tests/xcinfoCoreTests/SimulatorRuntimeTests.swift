@@ -41,6 +41,10 @@ struct SimulatorPlatformTests {
     @Test(arguments: [
         ("Downloading iOS 26.2 Simulator (23C54): 12.5% (1.1 GB of 8.8 GB)", Double?.some(0.125)),
         ("Downloading: 100 %", 1),
+        ("Downloading watchOS 27.3 Simulator (24S308) (arm64): 41,5 % (1,52 GB of 3,66 GB)", 0.415),
+        ("Downloading watchOS 27.3 Simulator (24S308) (arm64): 41,5\u{00A0}% (1,52 GB of 3,66 GB)", 0.415),
+        ("Downloading watchOS 27.3 Simulator (24S308) (arm64): 62,5\u{202F}%", 0.625),
+        ("0.0%\u{08}\u{08}\u{08}\u{08}12.0%", 0.12),
         ("Finding content...", nil),
     ])
     func `progress is read from the percentage in a line`(line: String, expected: Double?) {

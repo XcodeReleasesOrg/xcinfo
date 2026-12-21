@@ -56,8 +56,8 @@ extension XcodeArchitecture {
 extension String {
     var progressPercentage: Double? {
         guard
-            let match = firstMatch(of: /(\d+(?:\.\d+)?)\s?%/),
-            let value = Double(match.1)
+            let match = matches(of: /(\d+(?:[.,]\d+)?)[\s\u{00A0}\u{202F}]?%/).last,
+            let value = Double(match.1.replacing(",", with: "."))
         else { return nil }
         return min(max(value / 100, 0), 1)
     }
