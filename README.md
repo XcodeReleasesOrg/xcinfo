@@ -13,7 +13,8 @@ SUBCOMMANDS:
   install                 Install an Xcode version
   installed               Show installed Xcode versions
   list                    List all available Xcode versions
-  signin                  Sign in to Apple and store the Apple ID and session
+  runtimes                Install simulator runtimes for an installed Xcode
+  signin, login           Sign in to Apple and store the Apple ID and session
   switch                  Switch to another installed Xcode
   tui                     Browse, install and uninstall Xcode versions in a
                           full-screen terminal UI
@@ -249,6 +250,7 @@ The `"xcode"` objects use the format of the [xcodereleases.com API v1](https://x
 
 - Signing in has been checked by hand against Apple's service with SRP (`s2k`), two-factor codes from a trusted device and session reuse. Not yet checked live: the `s2k_fo` password protocol, two-factor codes by text message, and accounts without two-factor authentication.
 - The `archiveutil` fallback for `.aea` archives that are not signed-only, and `install --archive-path` with an `.aea`, have not been checked with real archives yet.
+- Not yet checked by hand: the switch from a failed `.xip` download to the `.aea`, a simulator runtime that fails to install, and the offer to switch to another Xcode after `uninstall`.
 - `installed` and the terminal UI can't tell whether an installed Xcode came from the Apple silicon or the Universal download, so installed versions are not labelled.
 
 ## License
@@ -268,6 +270,7 @@ xcinfo is licensed under the GNU Lesser General Public License 3.0 ([COPYING.LES
 - `info` and the terminal UI show every archive with its size and SHA-1
 - `uninstall` offers to delete the simulator runtimes that only the removed Xcode uses (`--keep-runtimes` skips this), and to switch to another Xcode when the removed one was selected
 - `install --runtimes ios,watchos` (or `all`) installs simulator runtimes after the installation, and `xcinfo runtimes <version> <platforms>` installs them for an installed Xcode, both with `xcodebuild -downloadPlatform` (Xcode 26 and later); the terminal UI offers them in the install dialog and with `t`
+- The terminal UI has a new look: a header bar with the active Xcode, status symbols, colored release tags, section rules, a scroll bar and clickable links
 
 ### Version 2.1.0
 
